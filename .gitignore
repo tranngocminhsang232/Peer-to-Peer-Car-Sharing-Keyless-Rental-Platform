@@ -1,6 +1,4 @@
 # Prisma / Database
-.prisma/
-prisma/**
 !.prisma/client/**
 node_modules/
 
@@ -29,7 +27,6 @@ postgres_data/
 minio_data/
 
 # Database dumps and studio
-prisma/**
 !.prisma/client/
 
 # Studio
