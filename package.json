@@ -1,0 +1,27 @@
+{
+  "name": "car-sharing",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Nền tảng chia sẻ xe tự lái (Car Sharing) - MVP",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24.15.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --filter \"@carsharing/*\" --parallel run dev",
+    "build": "pnpm -r run build",
+    "build:web": "pnpm --filter @carsharing/contracts build && pnpm --filter @carsharing/web build",
+    "build:api": "pnpm --filter @carsharing/contracts build && pnpm --filter @carsharing/api build",
+    "start:api": "pnpm --filter @carsharing/api start:prod",
+    "pretypecheck": "pnpm --filter @carsharing/contracts build",
+    "typecheck": "pnpm -r run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.5.0",
+    "typescript": "~5.8.2"
+  }
+}
