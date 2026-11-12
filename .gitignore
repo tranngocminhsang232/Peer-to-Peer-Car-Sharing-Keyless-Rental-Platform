@@ -1,78 +1,20 @@
-# Prisma / Database
-!.prisma/client/**
 node_modules/
-
-# NestJS / API
-dist/
-*.log
-*.env*.local
-
-# Node modules
-node_modules/
-
-# Environment variables (copy .env.example instead)
-.env
-
-# PNPM workspace
 .pnpm-store/
-pnpm-workspace.yaml
-
-# TypeScript
-*.tsbuildinfo
-*.tsbuild
-.tstable/
-
-# Docker / Infra
-postgres_data/
-minio_data/
-
-# Database dumps and studio
-!.prisma/client/
-
-# Studio
-prisma/studio/
-
-# Coverage files
-coverage/
-nyc_output/
-
-# Binary artifacts
-*.tgz
-*.tgz.*
-
-# IDE / Editor
-.vscode/
-.idea/
-*.code-workspace
-
-# OS
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-__pycache__
-
-# Logs
-logs/
-*.log
-*.log.*
-
-# Runtime
-.pids
-*.pid
-*.seed
-
-# Prisma specific
-.prisma/client/
-prisma/client/
-
-# Build output
+.next/
 dist/
 build/
-
-# Test results
-.testresults/
-
-# Temporary
-temp/
+out/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.turbo/
+.cache/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

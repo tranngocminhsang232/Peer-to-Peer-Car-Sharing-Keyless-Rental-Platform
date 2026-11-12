@@ -12,24 +12,27 @@
     "dev": "pnpm -r --filter \"@carsharing/*\" --parallel run dev",
     "build": "pnpm -r run build",
     "build:web": "pnpm --filter @carsharing/contracts build && pnpm --filter @carsharing/web build",
-    "build:api": "pnpm --filter @carsharing/contracts build && pnpm --filter @carsharing/api build",
+    "build:api": "pnpm --filter @carsharing/contracts build && pnpm prisma generate && pnpm --filter @carsharing/api build",
     "start:api": "pnpm --filter @carsharing/api start:prod",
-    "pretypecheck": "prisma generate --schema=prisma/schema.prisma && pnpm --filter @carsharing/contracts build",
+    "pretypecheck": "pnpm prisma generate --schema=prisma/schema.prisma && pnpm --filter @carsharing/contracts build",
     "typecheck": "pnpm -r run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "prisma db seed",
     "db:studio": "prisma studio"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "prettier": "^3.5.0",
-    "prisma": "^5.21.1",
-    "tsx": "^4.19.1",
+    "prisma": "6.19.3",
+    "tsx": "^4.23.15",
     "typescript": "~5.8.2"
-  },
-  "dependencies": {
-    "@prisma/client": "5.22.0"
   }
 }
