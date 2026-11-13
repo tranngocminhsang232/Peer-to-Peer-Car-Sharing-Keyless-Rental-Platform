@@ -6,6 +6,7 @@ import { PricingModule } from './pricing/pricing.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { validate } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
 import { PaymentsModule } from './payments/payments.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { PaymentsModule } from './payments/payments.module';
     PricingModule,
     PromotionsModule,
     AuthModule,
+    VehiclesModule,
     PaymentsModule,
   ],
 })
