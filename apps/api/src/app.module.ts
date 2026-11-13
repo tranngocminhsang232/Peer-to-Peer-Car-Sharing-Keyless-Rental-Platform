@@ -2,14 +2,22 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { PrismaModule } from './prisma/prisma.module';
+import { PricingModule } from './pricing/pricing.module';
+import { PromotionsModule } from './promotions/promotions.module';
+import { validate } from './config/env.validation';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate,
       envFilePath: ['.env.local', '.env', '../../.env.local', '../../.env'],
     }),
     PrismaModule,
+    PricingModule,
+    PromotionsModule,
+    AuthModule,
   ],
 })
 export class AppModule implements NestModule {
