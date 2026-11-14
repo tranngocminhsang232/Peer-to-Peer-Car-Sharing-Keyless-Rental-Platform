@@ -8,6 +8,7 @@ import { validate } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
 import { VehiclesModule } from './vehicles/vehicles.module';
 import { PaymentsModule } from './payments/payments.module';
+import { InspectionsModule } from './inspections/inspections.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { PaymentsModule } from './payments/payments.module';
     AuthModule,
     VehiclesModule,
     PaymentsModule,
+    InspectionsModule,
   ],
 })
 export class AppModule implements NestModule {
