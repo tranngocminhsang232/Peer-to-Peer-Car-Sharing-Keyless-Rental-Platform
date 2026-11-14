@@ -1,14 +1,18 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
-import { MediaModule } from '../media/media.module';
-import { AuthModule } from '../auth/auth.module';
 import { InspectionsController } from './inspections.controller';
 import { InspectionsService } from './inspections.service';
 
 @Module({
-  imports: [PrismaModule, MediaModule, AuthModule],
+  imports: [PrismaModule],
   controllers: [InspectionsController],
-  providers: [InspectionsService],
+  providers: [
+    InspectionsService,
+    {
+      provide: 'MediaService',
+      useValue: null,
+    },
+  ],
   exports: [InspectionsService],
 })
 export class InspectionsModule {}
