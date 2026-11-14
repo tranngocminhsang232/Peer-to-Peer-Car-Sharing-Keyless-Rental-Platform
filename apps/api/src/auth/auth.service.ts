@@ -114,6 +114,52 @@ export class AuthService {
   }
 
   // ---------------------------------------------------------------------------
+  // Google OIDC Support (verified identities only)
+  // ---------------------------------------------------------------------------
+  async handleGoogleOidcUser(googleUser: {
+    email: string;
+    name: string;
+    subject: string;
+  }): Promise<{
+    user: UserDto;
+    accessToken: string;
+    refreshToken: string;
+    csrfToken: string;
+  }> {
+    const emailNormalized = googleUser.email.toLowerCase().trim();
+
+    // The stable provider subject identifies the account, never an untrusted email alone.
+    const linked = await this.prisma.oAuthAccount.findUnique({
+      where: { provider_subject: { provider: 'google', subject: googleUser.subject } },
+      include: { user: true },
+    });
+    let user = linked?.user;
+    if (!user) {
+      const existing = await this.prisma.user.findUnique({ where: { emailNormalized } });
+      if (existing)
+        throw new ConflictException({
+          code: 'GOOGLE_ACCOUNT_LINK_REQUIRED',
+          message:
+            'Email đã có tài khoản. Hãy đăng nhập bằng phương thức ban đầu; liên kết Google cần được xác nhận riêng.',
+        });
+      user = await this.prisma.user.create({
+        data: {
+          name: googleUser.name.trim(),
+          emailNormalized,
+          phone: '',
+          oauthAccounts: { create: { provider: 'google', subject: googleUser.subject } },
+        },
+      });
+    }
+
+    const userDto = this.mapToUserDto(user);
+    const { accessToken, refreshToken } = await this.createTokensAndSession(userDto);
+    const csrfToken = this.generateCsrfToken();
+
+    return { user: userDto, accessToken, refreshToken, csrfToken };
+  }
+
+  // ---------------------------------------------------------------------------
   // Session Validation & Logout
   // ---------------------------------------------------------------------------
   async validateAccessToken(token: string): Promise<UserDto | null> {
