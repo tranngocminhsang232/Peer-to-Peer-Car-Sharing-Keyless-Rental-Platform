@@ -10,6 +10,7 @@ import { VehiclesModule } from './vehicles/vehicles.module';
 import { PaymentsModule } from './payments/payments.module';
 import { InspectionsModule } from './inspections/inspections.module';
 import { KeylessModule } from './keyless/keyless.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { KeylessModule } from './keyless/keyless.module';
     PaymentsModule,
     InspectionsModule,
     KeylessModule,
+    MediaModule,
   ],
 })
 export class AppModule implements NestModule {
