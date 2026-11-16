@@ -33,7 +33,9 @@ export class ReviewsService {
 
     // 2. Scenario Đánh giá sớm: Chỉ được đánh giá khi booking đã COMPLETED
     if (booking.status !== 'COMPLETED') {
-      throw new BadRequestException('Chuyến thuê chưa hoàn tất. Chỉ được gửi đánh giá sau khi hoàn tất chuyến!');
+      throw new BadRequestException(
+        'Chuyến thuê chưa hoàn tất. Chỉ được gửi đánh giá sau khi hoàn tất chuyến!',
+      );
     }
 
     // 3. Scenario Đánh giá hợp lệ: User phải là người thuê hoặc chủ xe

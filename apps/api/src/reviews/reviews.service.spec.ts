@@ -86,7 +86,9 @@ describe('ReviewsService (Unit) - M2-F07', () => {
       );
     });
 
-    it('3. từ chối khi user không phải người tham gia chuyến (Scenario: Stranger review)', async () => {
+    it(
+      '3. từ chối khi user không phải người tham gia chuyến (Scenario: Stranger review)',
+      async () => {
       mockPrisma.booking.findUnique = async () => mockBooking;
 
       await assert.rejects(
