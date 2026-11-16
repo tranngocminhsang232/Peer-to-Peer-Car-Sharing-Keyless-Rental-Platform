@@ -82,13 +82,11 @@ describe('ReviewsService (Unit) - M2-F07', () => {
             comment: 'Danh gia som khi chua tra xe',
           });
         },
-        (err: any) => err instanceof BadRequestException
+        (err: any) => err instanceof BadRequestException,
       );
     });
 
-    it(
-      '3. từ chối khi user không phải người tham gia chuyến (Scenario: Stranger review)',
-      async () => {
+    it('3. từ chối khi user không phải người tham gia chuyến (Scenario: Stranger review)', async () => {
       mockPrisma.booking.findUnique = async () => mockBooking;
 
       await assert.rejects(
@@ -99,7 +97,7 @@ describe('ReviewsService (Unit) - M2-F07', () => {
             comment: 'Nguoi la khong the review',
           });
         },
-        (err: any) => err instanceof ForbiddenException
+        (err: any) => err instanceof ForbiddenException,
       );
     });
 
@@ -115,7 +113,7 @@ describe('ReviewsService (Unit) - M2-F07', () => {
             comment: 'Danh gia trung lap',
           });
         },
-        (err: any) => err instanceof ConflictException
+        (err: any) => err instanceof ConflictException,
       );
     });
 
@@ -130,7 +128,7 @@ describe('ReviewsService (Unit) - M2-F07', () => {
             comment: 'Not found test',
           });
         },
-        (err: any) => err instanceof NotFoundException
+        (err: any) => err instanceof NotFoundException,
       );
     });
   });
