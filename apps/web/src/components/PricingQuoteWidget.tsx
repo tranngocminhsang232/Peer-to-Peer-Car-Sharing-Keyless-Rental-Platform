@@ -1,0 +1,248 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { fetchPricingPreviewApi, type Quote } from '../lib/api';
+
+interface PricingQuoteWidgetProps {
+  vehicleId: string;
+  pricePerDayVnd: number;
+  keylessSupported: boolean;
+}
+
+export function PricingQuoteWidget({
+  vehicleId,
+  pricePerDayVnd,
+  keylessSupported,
+}: PricingQuoteWidgetProps) {
+  const router = useRouter();
+
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const nextTwoDays = new Date();
+  nextTwoDays.setDate(nextTwoDays.getDate() + 3);
+
+  const formatDate = (d: Date) => d.toISOString().split('T')[0] ?? '';
+
+  const [startAt, setStartAt] = useState(formatDate(tomorrow));
+  const [endAt, setEndAt] = useState(formatDate(nextTwoDays));
+  const [insurance, setInsurance] = useState<'BASIC' | 'STANDARD' | 'PREMIUM'>('BASIC');
+  const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState('');
+
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const sMillis = startAt ? new Date(startAt).getTime() : 0;
+  const eMillis = endAt ? new Date(endAt).getTime() : 0;
+  const diffDays = Math.max(1, Math.ceil((eMillis - sMillis) / (1000 * 60 * 60 * 24)));
+
+  const calculateQuote = async (
+    startDate: string,
+    endDate: string,
+    ins: 'BASIC' | 'STANDARD' | 'PREMIUM',
+    voucher?: string
+  ) => {
+    if (!startDate || !endDate) return;
+
+    const sDate = new Date(startDate);
+    const eDate = new Date(endDate);
+    if (eDate <= sDate) {
+      setErrorMsg('Ngày trả xe phải sau ngày nhận xe ít nhất 1 ngày!');
+      setQuote(null);
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const result = await fetchPricingPreviewApi(
+        vehicleId,
+        sDate.toISOString(),
+        eDate.toISOString(),
+        ins,
+        voucher || undefined
+      );
+      setQuote(result);
+      setErrorMsg(null);
+    } catch (err: any) {
+      setQuote(null);
+      setErrorMsg(err?.message || 'Không thể cập nhật báo giá cho khung thời gian này. Vui lòng thử lại!');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (startAt && endAt) {
+      calculateQuote(startAt, endAt, insurance, appliedVoucher);
+    }
+  }, [startAt, endAt, insurance, appliedVoucher]);
+
+  const handleApplyVoucher = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAppliedVoucher(voucherCode.trim().toUpperCase());
+  };
+
+  const handleProceedBooking = () => {
+    if (!quote || !startAt || !endAt) return;
+    const params = new URLSearchParams({
+      vehicleId,
+      startAt: new Date(startAt).toISOString(),
+      endAt: new Date(endAt).toISOString(),
+      insurance,
+    });
+    if (appliedVoucher) params.set('voucher', appliedVoucher);
+    router.push(`/checkout?${params.toString()}`);
+  };
+
+  const fallbackDaily = pricePerDayVnd * diffDays;
+  const fallbackIns = insurance === 'PREMIUM' ? 300000 * diffDays : insurance === 'STANDARD' ? 150000 * diffDays : 0;
+  const fallbackTotal = fallbackDaily + fallbackIns;
+
+  return (
+    <div className="booking-quote-card rounded-2xl border border-slate-200 bg-white p-6 shadow-md" data-testid="rental-quote-widget">
+      <div className="mb-4 flex items-baseline justify-between border-b border-slate-100 pb-4">
+        <div>
+          <span className="text-2xl font-bold text-slate-900">
+            {new Intl.NumberFormat('vi-VN').format(pricePerDayVnd)} ₫
+          </span>
+          <span className="text-sm text-slate-500"> / ngày</span>
+        </div>
+        {keylessSupported && (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
+            ⚡ Khóa ảo Keyless
+          </span>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="start-date-input" className="block text-xs font-medium text-slate-700 mb-1">
+              Ngày nhận xe
+            </label>
+            <input
+              id="start-date-input"
+              type="date"
+              value={startAt}
+              min={formatDate(new Date())}
+              onChange={(e) => setStartAt(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="end-date-input" className="block text-xs font-medium text-slate-700 mb-1">
+              Ngày trả xe
+            </label>
+            <input
+              id="end-date-input"
+              type="date"
+              value={endAt}
+              min={startAt}
+              onChange={(e) => setEndAt(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="insurance-select" className="block text-xs font-medium text-slate-700 mb-1">
+            Gói bảo hiểm chuyến đi
+          </label>
+          <select
+            id="insurance-select"
+            value={insurance}
+            onChange={(e) => setInsurance(e.target.value as any)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+          >
+            <option value="BASIC">Bảo hiểm cơ bản (Đã bao gồm)</option>
+            <option value="STANDARD">Bảo hiểm tiêu chuẩn (+150.000 ₫/ngày)</option>
+            <option value="PREMIUM">Bảo hiểm toàn diện (+300.000 ₫/ngày)</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="voucher-input" className="block text-xs font-medium text-slate-700 mb-1">
+            Mã khuyến mãi
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="voucher-input"
+              type="text"
+              placeholder="VD: CHAOBANMOI"
+              value={voucherCode}
+              onChange={(e) => setVoucherCode(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleApplyVoucher}
+              disabled={loading || !voucherCode.trim()}
+              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+            >
+              Áp dụng
+            </button>
+          </div>
+          {appliedVoucher && (
+            <p className="mt-1 text-xs text-emerald-600 font-medium">✓ Đã áp dụng mã: {appliedVoucher}</p>
+          )}
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 border border-rose-200" role="alert">
+            <p className="font-semibold">⚠️ Không thể tính giá:</p>
+            <p>{errorMsg}</p>
+          </div>
+        )}
+
+        {!errorMsg && (
+          <div className="border-t border-slate-100 pt-3 space-y-2 text-sm">
+            <div className="flex justify-between text-slate-600">
+              <span>Đơn giá ({diffDays} ngày)</span>
+              <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.breakdown.baseRentVnd : fallbackDaily)} ₫</span>
+            </div>
+            {insurance !== 'BASIC' && (
+              <div className="flex justify-between text-slate-600">
+                <span>Phí bảo hiểm ({insurance})</span>
+                <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.breakdown.insuranceFeeVnd : fallbackIns)} ₫</span>
+              </div>
+            )}
+            {quote && quote.breakdown.discountVnd > 0 && (
+              <div className="flex justify-between text-emerald-600 font-medium">
+                <span>Khuyến mãi giảm trừ</span>
+                <span>-{new Intl.NumberFormat('vi-VN').format(quote.breakdown.discountVnd)} ₫</span>
+              </div>
+            )}
+            <div className="flex justify-between text-slate-500 text-xs">
+              <span>Tiền đặt cọc xe (hoàn lại sau khi trả xe)</span>
+              <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : 5000000)} ₫</span>
+            </div>
+            <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900 text-base">
+              <span>Tổng tiền thanh toán</span>
+              <span className="text-blue-600">
+                {new Intl.NumberFormat('vi-VN').format(quote ? quote.totalVnd : fallbackTotal)} ₫
+              </span>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          id="proceed-booking-btn"
+          onClick={handleProceedBooking}
+          disabled={loading || !!errorMsg || !quote}
+          className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-700 transition-colors disabled:bg-slate-300 disabled:cursor-not-allowed"
+        >
+          {loading ? 'Đang tính giá...' : 'Tiến hành đặt xe'}
+        </button>
+
+        <p className="text-center text-[11px] text-slate-400">
+          Chưa trừ tiền ngay. Bạn có thể kiểm tra thông tin ở bước tiếp theo.
+        </p>
+      </div>
+    </div>
+  );
+}
