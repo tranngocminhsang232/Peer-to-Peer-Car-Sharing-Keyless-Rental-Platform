@@ -42,7 +42,11 @@ export function VehicleGallery({ vehicleId, brand, model, photoUrls }: VehicleGa
 
       {/* Danh sách thumbnails thu nhỏ */}
       {photoList.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Thư viện ảnh xe">
+        <div
+          className="flex gap-2 overflow-x-auto pb-1"
+          role="tablist"
+          aria-label="Thư viện ảnh xe"
+        >
           {photoList.map((url, idx) => {
             const isSelected = activeIdx === idx;
             return (

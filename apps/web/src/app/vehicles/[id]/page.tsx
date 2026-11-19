@@ -66,30 +66,36 @@ export default function VehicleDetailPage() {
       <nav className="mb-4 text-xs text-slate-500" aria-label="Breadcrumb">
         <ol className="flex items-center space-x-2">
           <li>
-            <Link href="/" className="hover:text-blue-600">Trang chủ</Link>
+            <Link href="/" className="hover:text-blue-600">
+              Trang chủ
+            </Link>
           </li>
           <li>/</li>
           <li>
-            <Link href="/" className="hover:text-blue-600">Danh sách xe</Link>
+            <Link href="/" className="hover:text-blue-600">
+              Danh sách xe
+            </Link>
           </li>
           <li>/</li>
-          <li className="font-semibold text-slate-800">{vehicle.brand} {vehicle.model}</li>
+          <li className="font-semibold text-slate-800">
+            {vehicle.brand} {vehicle.model}
+          </li>
         </ol>
       </nav>
 
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            {vehicle.brand} {vehicle.model} <span className="text-slate-400 font-normal text-xl">({vehicle.year})</span>
+            {vehicle.brand} {vehicle.model}{' '}
+            <span className="text-slate-400 font-normal text-xl">({vehicle.year})</span>
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-600">
             <span className="flex items-center gap-1 text-amber-600 font-semibold">
-              ★ {vehicle.ratingAverage > 0 ? vehicle.ratingAverage.toFixed(1) : 'Mới'} ({vehicle.reviewCount} đánh giá)
+              ★ {vehicle.ratingAverage > 0 ? vehicle.ratingAverage.toFixed(1) : 'Mới'} (
+              {vehicle.reviewCount} đánh giá)
             </span>
             <span>•</span>
-            <span className="flex items-center gap-1">
-              📍 {vehicle.city}
-            </span>
+            <span className="flex items-center gap-1">📍 {vehicle.city}</span>
             <span>•</span>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
               {vehicle.carType}
@@ -144,7 +150,8 @@ export default function VehicleDetailPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900 mb-3">Mô tả của chủ xe</h2>
             <p className="text-sm leading-relaxed text-slate-600 whitespace-pre-line">
-              {vehicle.description || 'Xe gia đình giữ gìn cẩn thận, nội thất sạch sẽ thơm tho, bảo dưỡng định kỳ chính hãng. Hỗ trợ giao nhận xe linh hoạt tại khu vực trung tâm.'}
+              {vehicle.description ||
+                'Xe gia đình giữ gìn cẩn thận, nội thất sạch sẽ thơm tho, bảo dưỡng định kỳ chính hãng. Hỗ trợ giao nhận xe linh hoạt tại khu vực trung tâm.'}
             </p>
           </div>
 
@@ -153,7 +160,9 @@ export default function VehicleDetailPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm text-slate-700">
               {vehicle.amenities && vehicle.amenities.length > 0 ? (
                 vehicle.amenities.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">✓ {item}</div>
+                  <div key={idx} className="flex items-center gap-2">
+                    ✓ {item}
+                  </div>
                 ))
               ) : (
                 <>
@@ -171,10 +180,16 @@ export default function VehicleDetailPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900 mb-3">Quy định thuê xe</h2>
             <ul className="list-disc list-inside space-y-1.5 text-sm text-slate-600">
-              <li>Người thuê phải có Giấy phép lái xe (GPLX) hạng B1/B2 còn hiệu lực và CCCD hợp lệ.</li>
-              <li>Không hút thuốc lá, không chở chất cấm hoặc hàng hóa có mùi nồng trong khoang xe.</li>
+              <li>
+                Người thuê phải có Giấy phép lái xe (GPLX) hạng B1/B2 còn hiệu lực và CCCD hợp lệ.
+              </li>
+              <li>
+                Không hút thuốc lá, không chở chất cấm hoặc hàng hóa có mùi nồng trong khoang xe.
+              </li>
               <li>Hoàn trả xe đúng thời gian và lượng nhiên liệu/pin tương đương lúc nhận xe.</li>
-              <li>Tiền đặt cọc xe sẽ được hoàn trả tự động sau khi hoàn tất thủ tục bàn giao xe.</li>
+              <li>
+                Tiền đặt cọc xe sẽ được hoàn trả tự động sau khi hoàn tất thủ tục bàn giao xe.
+              </li>
             </ul>
           </div>
         </section>

@@ -42,7 +42,7 @@ export function PricingQuoteWidget({
     startDate: string,
     endDate: string,
     ins: 'BASIC' | 'STANDARD' | 'PREMIUM',
-    voucher?: string
+    voucher?: string,
   ) => {
     if (!startDate || !endDate) return;
 
@@ -63,13 +63,15 @@ export function PricingQuoteWidget({
         sDate.toISOString(),
         eDate.toISOString(),
         ins,
-        voucher || undefined
+        voucher || undefined,
       );
       setQuote(result);
       setErrorMsg(null);
     } catch (err: any) {
       setQuote(null);
-      setErrorMsg(err?.message || 'Không thể cập nhật báo giá cho khung thời gian này. Vui lòng thử lại!');
+      setErrorMsg(
+        err?.message || 'Không thể cập nhật báo giá cho khung thời gian này. Vui lòng thử lại!',
+      );
     } finally {
       setLoading(false);
     }
@@ -99,11 +101,15 @@ export function PricingQuoteWidget({
   };
 
   const fallbackDaily = pricePerDayVnd * diffDays;
-  const fallbackIns = insurance === 'PREMIUM' ? 300000 * diffDays : insurance === 'STANDARD' ? 150000 * diffDays : 0;
+  const fallbackIns =
+    insurance === 'PREMIUM' ? 300000 * diffDays : insurance === 'STANDARD' ? 150000 * diffDays : 0;
   const fallbackTotal = fallbackDaily + fallbackIns;
 
   return (
-    <div className="booking-quote-card rounded-2xl border border-slate-200 bg-white p-6 shadow-md" data-testid="rental-quote-widget">
+    <div
+      className="booking-quote-card rounded-2xl border border-slate-200 bg-white p-6 shadow-md"
+      data-testid="rental-quote-widget"
+    >
       <div className="mb-4 flex items-baseline justify-between border-b border-slate-100 pb-4">
         <div>
           <span className="text-2xl font-bold text-slate-900">
@@ -121,7 +127,10 @@ export function PricingQuoteWidget({
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="start-date-input" className="block text-xs font-medium text-slate-700 mb-1">
+            <label
+              htmlFor="start-date-input"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
               Ngày nhận xe
             </label>
             <input
@@ -134,7 +143,10 @@ export function PricingQuoteWidget({
             />
           </div>
           <div>
-            <label htmlFor="end-date-input" className="block text-xs font-medium text-slate-700 mb-1">
+            <label
+              htmlFor="end-date-input"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
               Ngày trả xe
             </label>
             <input
@@ -149,7 +161,10 @@ export function PricingQuoteWidget({
         </div>
 
         <div>
-          <label htmlFor="insurance-select" className="block text-xs font-medium text-slate-700 mb-1">
+          <label
+            htmlFor="insurance-select"
+            className="block text-xs font-medium text-slate-700 mb-1"
+          >
             Gói bảo hiểm chuyến đi
           </label>
           <select
@@ -187,12 +202,17 @@ export function PricingQuoteWidget({
             </button>
           </div>
           {appliedVoucher && (
-            <p className="mt-1 text-xs text-emerald-600 font-medium">✓ Đã áp dụng mã: {appliedVoucher}</p>
+            <p className="mt-1 text-xs text-emerald-600 font-medium">
+              ✓ Đã áp dụng mã: {appliedVoucher}
+            </p>
           )}
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 border border-rose-200" role="alert">
+          <div
+            className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 border border-rose-200"
+            role="alert"
+          >
             <p className="font-semibold">⚠️ Không thể tính giá:</p>
             <p>{errorMsg}</p>
           </div>
@@ -202,12 +222,22 @@ export function PricingQuoteWidget({
           <div className="border-t border-slate-100 pt-3 space-y-2 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>Đơn giá ({diffDays} ngày)</span>
-              <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.breakdown.baseRentVnd : fallbackDaily)} ₫</span>
+              <span>
+                {new Intl.NumberFormat('vi-VN').format(
+                  quote ? quote.breakdown.baseRentVnd : fallbackDaily,
+                )}{' '}
+                ₫
+              </span>
             </div>
             {insurance !== 'BASIC' && (
               <div className="flex justify-between text-slate-600">
                 <span>Phí bảo hiểm ({insurance})</span>
-                <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.breakdown.insuranceFeeVnd : fallbackIns)} ₫</span>
+                <span>
+                  {new Intl.NumberFormat('vi-VN').format(
+                    quote ? quote.breakdown.insuranceFeeVnd : fallbackIns,
+                  )}{' '}
+                  ₫
+                </span>
               </div>
             )}
             {quote && quote.breakdown.discountVnd > 0 && (
@@ -218,7 +248,9 @@ export function PricingQuoteWidget({
             )}
             <div className="flex justify-between text-slate-500 text-xs">
               <span>Tiền đặt cọc xe (hoàn lại sau khi trả xe)</span>
-              <span>{new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : 5000000)} ₫</span>
+              <span>
+                {new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : 5000000)} ₫
+              </span>
             </div>
             <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900 text-base">
               <span>Tổng tiền thanh toán</span>
