@@ -3,7 +3,12 @@
 import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { fetchDriverLicense, submitDriverLicense, fetchCsrfToken, type DriverLicense } from '../../lib/api';
+import {
+  fetchDriverLicense,
+  submitDriverLicense,
+  fetchCsrfToken,
+  type DriverLicense,
+} from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 function KycPageContent() {
   const searchParams = useSearchParams();
@@ -28,7 +33,9 @@ function KycPageContent() {
   const [fullName, setFullName] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('1998-05-15');
-  const [licenseClass, setLicenseClass] = useState<'B1' | 'B2' | 'C' | 'D' | 'E' | 'FB2' | 'FC' | 'FD' | 'FE'>('B2');
+  const [licenseClass, setLicenseClass] = useState<
+    'B1' | 'B2' | 'C' | 'D' | 'E' | 'FB2' | 'FC' | 'FD' | 'FE'
+  >('B2');
   const [expiryDate, setExpiryDate] = useState('2030-12-31');
 
   useEffect(() => {
@@ -73,7 +80,9 @@ function KycPageContent() {
         token,
       );
       setLicense(res);
-      setSuccessMsg('Hồ sơ GPLX đã được gửi thành công! Quản trị viên sẽ phê duyệt trong vòng 15-30 phút.');
+      setSuccessMsg(
+        'Hồ sơ GPLX đã được gửi thành công! Quản trị viên sẽ phê duyệt trong vòng 15-30 phút.',
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Không thể gửi hồ sơ xác thực. Vui lòng thử lại!');
     } finally {
@@ -96,7 +105,9 @@ function KycPageContent() {
   return (
     <main className="site-container py-8 max-w-2xl mx-auto">
       <div className="mb-6">
-        <Link href="/" className="text-xs text-blue-600 hover:underline">← Về trang chủ</Link>
+        <Link href="/" className="text-xs text-blue-600 hover:underline">
+          ← Về trang chủ
+        </Link>
         <h1 className="text-2xl font-bold text-slate-900 mt-2">Xác minh Giấy phép lái xe (KYC)</h1>
         <p className="text-sm text-slate-500 mt-1">
           Theo quy định, người thuê xe cần có GPLX hợp lệ được hệ thống phê duyệt trước khi nhận xe.
@@ -125,7 +136,9 @@ function KycPageContent() {
             )}
           </div>
           {license.status === 'REJECTED' && license.rejectionReason && (
-            <p className="mt-2 text-xs text-rose-600 font-medium">Lý do từ chối: {license.rejectionReason}</p>
+            <p className="mt-2 text-xs text-rose-600 font-medium">
+              Lý do từ chối: {license.rejectionReason}
+            </p>
           )}
 
           {/* Nút quay lại luồng đặt xe khi có returnTo hợp lệ */}
@@ -159,7 +172,9 @@ function KycPageContent() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên trên GPLX</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Họ và tên trên GPLX
+            </label>
             <input
               type="text"
               required
@@ -222,7 +237,9 @@ function KycPageContent() {
 
           {/* Upload ảnh GPLX giả lập / Media intent */}
           <div className="border-t border-slate-100 pt-3">
-            <span className="block text-xs font-medium text-slate-700 mb-2">Hình ảnh GPLX (Mặt trước & Mặt sau)</span>
+            <span className="block text-xs font-medium text-slate-700 mb-2">
+              Hình ảnh GPLX (Mặt trước & Mặt sau)
+            </span>
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 bg-slate-50 hover:bg-slate-100 cursor-pointer">
                 <span className="text-2xl">🪪</span>

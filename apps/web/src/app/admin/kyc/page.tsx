@@ -33,9 +33,7 @@ export default function AdminKycPage() {
   ]);
 
   const handleVerify = (id: string, action: 'VERIFIED' | 'REJECTED') => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: action } : item))
-    );
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, status: action } : item)));
   };
 
   return (
@@ -43,9 +41,13 @@ export default function AdminKycPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Quản trị phê duyệt KYC Bằng lái</h1>
-          <p className="text-sm text-slate-500">Xem xét và phê duyệt tính hợp lệ của Giấy phép lái xe người thuê.</p>
+          <p className="text-sm text-slate-500">
+            Xem xét và phê duyệt tính hợp lệ của Giấy phép lái xe người thuê.
+          </p>
         </div>
-        <Link href="/" className="text-xs text-blue-600 hover:underline">← Quay lại trang chủ</Link>
+        <Link href="/" className="text-xs text-blue-600 hover:underline">
+          ← Quay lại trang chủ
+        </Link>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
