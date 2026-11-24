@@ -12,6 +12,7 @@ import { InspectionsModule } from './inspections/inspections.module';
 import { KeylessModule } from './keyless/keyless.module';
 import { MediaModule } from './media/media.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { KycModule } from './kyc/kyc.module';
 import { BookingsModule } from './bookings/bookings.module';
 
 @Module({
@@ -31,6 +32,7 @@ import { BookingsModule } from './bookings/bookings.module';
     KeylessModule,
     MediaModule,
     ReviewsModule,
+    KycModule,
     BookingsModule,
   ],
 })
