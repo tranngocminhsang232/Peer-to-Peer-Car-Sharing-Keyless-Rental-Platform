@@ -10,6 +10,7 @@
     "start": "nest start",
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:constraints": "tsc -p tsconfig.json && node --test \"dist/test/constraints.integration-spec.js\"",
     "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\""
   },
   "dependencies": {
