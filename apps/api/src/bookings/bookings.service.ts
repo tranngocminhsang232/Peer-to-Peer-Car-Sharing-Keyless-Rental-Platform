@@ -162,7 +162,7 @@ export class BookingsService {
       booking.status === BookingStatus.APPROVED ||
       booking.status === BookingStatus.IN_PROGRESS ||
       booking.status === BookingStatus.COMPLETED ||
-      (actorId ? (booking.ownerId === actorId || booking.vehicle.ownerId === actorId) : false);
+      (actorId ? booking.ownerId === actorId || booking.vehicle.ownerId === actorId : false);
 
     return {
       ...booking,
