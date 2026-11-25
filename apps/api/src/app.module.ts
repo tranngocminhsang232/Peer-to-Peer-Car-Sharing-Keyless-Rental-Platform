@@ -6,6 +6,14 @@ import { PricingModule } from './pricing/pricing.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { validate } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
+import { PaymentsModule } from './payments/payments.module';
+import { InspectionsModule } from './inspections/inspections.module';
+import { KeylessModule } from './keyless/keyless.module';
+import { MediaModule } from './media/media.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { KycModule } from './kyc/kyc.module';
+import { BookingsModule } from './bookings/bookings.module';
 
 @Module({
   imports: [
@@ -18,6 +26,14 @@ import { AuthModule } from './auth/auth.module';
     PricingModule,
     PromotionsModule,
     AuthModule,
+    VehiclesModule,
+    PaymentsModule,
+    InspectionsModule,
+    KeylessModule,
+    MediaModule,
+    ReviewsModule,
+    KycModule,
+    BookingsModule,
   ],
 })
 export class AppModule implements NestModule {
