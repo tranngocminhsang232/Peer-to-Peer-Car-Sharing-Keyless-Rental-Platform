@@ -150,12 +150,27 @@ export class BookingsService {
     });
   }
 
-  async getBookingById(bookingId: string) {
+  async getBookingById(bookingId: string, actorId?: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: { vehicle: true, renter: true },
     });
     if (!booking) throw new NotFoundException('Booking không tồn tại');
-    return booking;
+
+    // BR-02 & NFR-02: PII Masking - Che giấu biển số và địa chỉ chi tiết cho đến khi booking được duyệt
+    const canSeePrivate =
+      booking.status === BookingStatus.APPROVED ||
+      booking.status === BookingStatus.IN_PROGRESS ||
+      booking.status === BookingStatus.COMPLETED ||
+      (actorId ? (booking.ownerId === actorId || booking.vehicle.ownerId === actorId) : false);
+
+    return {
+      ...booking,
+      vehicle: {
+        ...booking.vehicle,
+        plateNormalized: canSeePrivate ? booking.vehicle.plateNormalized : null,
+        pickupAddress: canSeePrivate ? booking.vehicle.pickupAddress : null,
+      },
+    };
   }
 }
