@@ -13,6 +13,7 @@ import { PaymentsService } from './payments.service';
 import { CreatePaymentIntentDto } from './dto/create-payment-intent.dto';
 import { PaymentResponseDto } from './dto/payment-response.dto';
 import { PaymentWebhookDto, SimulatePaymentDto } from './dto/payment-webhook.dto';
+import { DepositSettlementResponseDto } from './dto/settlement.dto';
 import { SessionGuard } from '../auth/guards/session.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -75,6 +76,24 @@ export class PaymentsController {
   })
   async simulatePayment(@Body() dto: SimulatePaymentDto): Promise<PaymentResponseDto> {
     return this.paymentsService.simulatePayment(dto);
+  }
+
+  @Get('settlement/:bookingId')
+  @UseGuards(SessionGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Tra cứu quyết toán tiền cọc của chuyến đi (G5-02)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Thông tin chi tiết quyết toán tiền cọc và khấu trừ phụ phí',
+    type: DepositSettlementResponseDto,
+  })
+  async getDepositSettlement(
+    @CurrentUser('id') actorId: string,
+    @Param('bookingId') bookingId: string,
+  ): Promise<DepositSettlementResponseDto> {
+    return this.paymentsService.getDepositSettlement(bookingId, actorId);
   }
 
   @Get(':ref')
