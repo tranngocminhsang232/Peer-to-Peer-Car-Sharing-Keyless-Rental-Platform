@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useAuth } from '../../../../lib/auth-context';
 import { triggerKeylessOperationApi, fetchCsrfToken } from '../../../../lib/api';
 
-export default function KeylessSimulatorPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function KeylessSimulatorPage({ params }: { params?: { id?: string } }) {
+  const routerParams = useParams();
+  const id = (routerParams?.id as string) || (params as any)?.id || '';
   const { csrfToken } = useAuth();
 
   const [doorLocked, setDoorLocked] = useState(true);
