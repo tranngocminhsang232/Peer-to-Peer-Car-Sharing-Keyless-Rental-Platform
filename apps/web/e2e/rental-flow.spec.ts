@@ -55,6 +55,18 @@ test.describe('Feature: Browser integration và luồng HTTP xuyên suốt (M4-F
   const inspectionsList: any[] = [];
   let currentUserRole: 'RENTER' | 'OWNER' = 'RENTER';
 
+  test.beforeAll(async ({ request }) => {
+    // Chờ server Next.js khởi động và sẵn sàng nhận kết nối
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        const res = await request.get('http://localhost:3000/');
+        if (res.status() > 0) break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+  });
+
   test.beforeEach(async ({ page }) => {
     // Intercept backend API routes to provide realistic contract-aligned responses
     await page.route('**/api/v1/**', async (route) => {

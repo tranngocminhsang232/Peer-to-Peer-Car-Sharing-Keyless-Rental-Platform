@@ -126,6 +126,7 @@ export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
           >
             {(['login', 'register'] as const).map((value) => (
               <button
+                id={`auth-tab-${value}`}
                 type="button"
                 key={value}
                 aria-pressed={mode === value}
