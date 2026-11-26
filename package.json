@@ -18,6 +18,9 @@
     "typecheck": "pnpm -r run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "readiness": "node tools/readiness-check.mjs",
+    "test:readiness": "pnpm --filter @carsharing/api test:readiness",
+    "test:api": "pnpm --filter @carsharing/api test",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"

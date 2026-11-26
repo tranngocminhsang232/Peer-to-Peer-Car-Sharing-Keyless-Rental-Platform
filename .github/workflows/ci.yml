@@ -34,3 +34,7 @@ jobs:
         run: pnpm run build
       - name: Typecheck workspace
         run: pnpm run typecheck
+      - name: Run unit & regression tests
+        run: pnpm --filter @carsharing/api test
+      - name: Run platform readiness & health tests
+        run: pnpm --filter @carsharing/api test:readiness

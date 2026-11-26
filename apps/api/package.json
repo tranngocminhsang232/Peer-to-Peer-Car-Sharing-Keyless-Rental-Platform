@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:constraints": "tsc -p tsconfig.json && node --test \"dist/test/constraints.integration-spec.js\"",
     "test:media": "tsc -p tsconfig.json && node --test dist/test/integration/media-roundtrip.integration-spec.js",
+    "test:readiness": "tsc -p tsconfig.json && node --test dist/test/integration/platform-readiness.integration-spec.js",
     "test:e2e": "tsc -p tsconfig.json && node --test dist/test/e2e/rental-lifecycle.e2e-spec.js",
     "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\""
   },
