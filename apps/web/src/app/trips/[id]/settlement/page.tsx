@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { fetchDepositSettlementApi, type DepositSettlement } from '../../../../lib/api';
 
-export default function TripSettlementPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function TripSettlementPage({ params }: { params?: { id?: string } }) {
+  const routerParams = useParams();
+  const id = (routerParams?.id as string) || (params as any)?.id || '';
   const [settlement, setSettlement] = useState<DepositSettlement | null>(null);
   const [loading, setLoading] = useState(true);
 

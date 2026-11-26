@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useAuth } from '../../../../lib/auth-context';
 import {
   fetchBookingDetailApi,
@@ -13,8 +14,9 @@ import {
   type Inspection,
 } from '../../../../lib/api';
 
-export default function TripInspectionPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function TripInspectionPage({ params }: { params?: { id?: string } }) {
+  const routerParams = useParams();
+  const id = (routerParams?.id as string) || (params as any)?.id || '';
   const { csrfToken } = useAuth();
 
   const [booking, setBooking] = useState<Booking | null>(null);
@@ -64,8 +66,8 @@ export default function TripInspectionPage({ params }: { params: { id: string } 
           damageNotes: notes,
           version: currentInspection?.version ?? 1,
           photos: [
-            { angle: 'FRONT', mediaId: '10000000-0000-0000-0000-000000000001' },
-            { angle: 'REAR', mediaId: '10000000-0000-0000-0000-000000000002' },
+            { angle: 'FRONT', mediaId: 'a0000000-0000-4000-8000-000000000001' },
+            { angle: 'REAR', mediaId: 'a0000000-0000-4000-8000-000000000002' },
           ],
         },
         token,

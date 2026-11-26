@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '../../../../lib/auth-context';
 import { createReviewApi, fetchCsrfToken } from '../../../../lib/api';
 
-export default function TripReviewPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function TripReviewPage({ params }: { params?: { id?: string } }) {
+  const routerParams = useParams();
+  const id = (routerParams?.id as string) || (params as any)?.id || '';
   const router = useRouter();
   const { csrfToken } = useAuth();
 
