@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -7,6 +7,7 @@ import { CsrfGuard } from './guards/csrf.guard';
 import { OptionalSessionGuard } from './guards/optional-session.guard';
 import { SessionGuard } from './guards/session.guard';
 
+@Global()
 @Module({
   imports: [PrismaModule],
   controllers: [AuthController],
