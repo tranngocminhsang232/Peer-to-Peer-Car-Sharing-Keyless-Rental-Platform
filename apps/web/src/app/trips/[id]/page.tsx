@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
+import { useDialog } from '../../../lib/use-dialog';
 import {
   fetchBookingDetailApi,
   cancelBookingApi,
@@ -23,6 +24,14 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('Khách đổi lịch trình');
   const [showCancelModal, setShowCancelModal] = useState(false);
+
+  useDialog(
+    showCancelModal,
+    () => {
+      if (!cancelling) setShowCancelModal(false);
+    },
+    'cancel-modal-content',
+  );
 
   useEffect(() => {
     fetchBookingDetailApi(id)
@@ -157,6 +166,8 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
         <div className="flex items-center gap-3">
           {canCancel && (
             <button
+              id="cancel-booking-btn"
+              type="button"
               onClick={() => setShowCancelModal(true)}
               className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
             >
@@ -174,7 +185,11 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
       </div>
 
       {actionMsg && (
-        <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-xs font-semibold text-blue-800">
+        <div
+          id="trip-action-msg"
+          role="status"
+          className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-xs font-semibold text-blue-800"
+        >
           {actionMsg}
         </div>
       )}
@@ -274,17 +289,38 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
 
       {/* Modal xác nhận hủy chuyến */}
       {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">Xác nhận hủy đặt xe</h2>
+        <div
+          id="cancel-modal-backdrop"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !cancelling) setShowCancelModal(false);
+          }}
+        >
+          <div
+            id="cancel-modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-modal-title"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h2 id="cancel-modal-title" className="text-lg font-bold text-slate-900">
+              Xác nhận hủy đặt xe
+            </h2>
             <p className="text-xs text-slate-500 mt-1">
               Bạn có chắc chắn muốn hủy đơn đặt xe này không? Tiền cọc mô phỏng sẽ được giải phóng
               hoàn lại.
             </p>
 
             <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Lý do hủy</label>
+              <label
+                htmlFor="cancel-modal-reason-select"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Lý do hủy
+              </label>
               <select
+                id="cancel-modal-reason-select"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-600 focus:outline-none"
@@ -300,6 +336,7 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
 
             <div className="mt-6 flex justify-end gap-3">
               <button
+                id="cancel-modal-close-btn"
                 type="button"
                 onClick={() => setShowCancelModal(false)}
                 className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100"
@@ -307,6 +344,7 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
                 Đóng
               </button>
               <button
+                id="cancel-modal-confirm-btn"
                 type="button"
                 onClick={handleCancelBooking}
                 disabled={cancelling}

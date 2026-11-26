@@ -121,7 +121,7 @@ export default function HomePage() {
                 'Tạm thời chưa tải được dữ liệu'
               ) : (
                 <>
-                  <span data-testid="total-count">{meta.total}</span> xe phù hợp
+                  <span data-testid="total-count">{meta?.total ?? 0}</span> xe phù hợp
                 </>
               )}
             </p>

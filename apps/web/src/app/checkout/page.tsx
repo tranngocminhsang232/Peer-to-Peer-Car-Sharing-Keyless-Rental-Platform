@@ -177,7 +177,11 @@ function CheckoutContent() {
       )}
 
       {errorMsg && (
-        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 flex items-start gap-3">
+        <div
+          id="checkout-error-alert"
+          role="alert"
+          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 flex items-start gap-3"
+        >
           <span className="text-lg">⚠️</span>
           <div>
             <h2 className="font-bold text-sm">Đặt xe không thành công</h2>
@@ -305,6 +309,7 @@ function CheckoutContent() {
             <div className="pt-4">
               <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-600 mb-4">
                 <input
+                  id="checkout-agree-terms"
                   type="checkbox"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
@@ -314,6 +319,7 @@ function CheckoutContent() {
               </label>
 
               <button
+                id="checkout-submit-btn"
                 type="button"
                 onClick={handleBookingSubmit}
                 disabled={submitting || !isKycVerified || !agreeTerms}
