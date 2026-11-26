@@ -14,6 +14,7 @@ import { MediaModule } from './media/media.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { KycModule } from './kyc/kyc.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { BookingsModule } from './bookings/bookings.module';
     ReviewsModule,
     KycModule,
     BookingsModule,
+    HealthModule,
   ],
 })
 export class AppModule implements NestModule {
