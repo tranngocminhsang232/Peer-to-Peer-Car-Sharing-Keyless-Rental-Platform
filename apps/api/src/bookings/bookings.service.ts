@@ -178,6 +178,108 @@ export class BookingsService {
   }
 
   /**
+   * Khách thuê hoặc chủ xe hủy đơn đặt xe (CANCELLED)
+   */
+  async cancelBooking(actorId: string, bookingId: string, reason?: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { vehicle: true, pricingSnapshot: true },
+    });
+    if (!booking) throw new NotFoundException('Booking không tồn tại');
+
+    const isRenter = booking.renterId === actorId;
+    const isOwner = booking.vehicle.ownerId === actorId || booking.ownerId === actorId;
+    if (!isRenter && !isOwner) {
+      throw new ForbiddenException('Bạn không có quyền hủy chuyến đi này!');
+    }
+
+    if (booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CANCELLED) {
+      throw new BadRequestException('Không thể hủy chuyến đi đã hoàn thành hoặc đã hủy trước đó!');
+    }
+
+    const updated = await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: BookingStatus.CANCELLED,
+        reason: reason || 'Khách hủy chuyến',
+      },
+      include: {
+        vehicle: true,
+        pricingSnapshot: true,
+      },
+    });
+
+    return {
+      ...updated,
+      vehicle: updated.vehicle
+        ? {
+            ...updated.vehicle,
+            pricePerDayVnd: Number(updated.vehicle.pricePerDayVnd),
+          }
+        : null,
+      pricingSnapshot: updated.pricingSnapshot
+        ? {
+            ...updated.pricingSnapshot,
+            pricePerDayVnd: Number(updated.pricingSnapshot.pricePerDayVnd),
+            subtotalVnd: Number(updated.pricingSnapshot.subtotalVnd),
+            serviceFeeVnd: Number(updated.pricingSnapshot.serviceFeeVnd),
+            depositVnd: Number(updated.pricingSnapshot.depositVnd),
+            totalVnd: Number(updated.pricingSnapshot.totalVnd),
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Hoàn tất chuyến đi (COMPLETED)
+   */
+  async completeBooking(actorId: string, bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { vehicle: true, pricingSnapshot: true },
+    });
+    if (!booking) throw new NotFoundException('Booking không tồn tại');
+
+    const isRenter = booking.renterId === actorId;
+    const isOwner = booking.vehicle.ownerId === actorId || booking.ownerId === actorId;
+    if (!isRenter && !isOwner) {
+      throw new ForbiddenException('Bạn không có quyền thao tác trên chuyến đi này!');
+    }
+
+    const updated = await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: BookingStatus.COMPLETED,
+        completedAt: new Date(),
+      },
+      include: {
+        vehicle: true,
+        pricingSnapshot: true,
+      },
+    });
+
+    return {
+      ...updated,
+      vehicle: updated.vehicle
+        ? {
+            ...updated.vehicle,
+            pricePerDayVnd: Number(updated.vehicle.pricePerDayVnd),
+          }
+        : null,
+      pricingSnapshot: updated.pricingSnapshot
+        ? {
+            ...updated.pricingSnapshot,
+            pricePerDayVnd: Number(updated.pricingSnapshot.pricePerDayVnd),
+            subtotalVnd: Number(updated.pricingSnapshot.subtotalVnd),
+            serviceFeeVnd: Number(updated.pricingSnapshot.serviceFeeVnd),
+            depositVnd: Number(updated.pricingSnapshot.depositVnd),
+            totalVnd: Number(updated.pricingSnapshot.totalVnd),
+          }
+        : null,
+    };
+  }
+
+  /**
    * Danh sách các đơn đặt xe (hỗ trợ phân hệ renter và owner)
    */
   async listBookings(

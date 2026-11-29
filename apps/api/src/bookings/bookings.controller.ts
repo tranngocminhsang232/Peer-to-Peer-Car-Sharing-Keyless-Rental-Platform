@@ -59,6 +59,29 @@ export class BookingsController {
     return this.bookingsService.rejectBooking(userId, id, reason);
   }
 
+  @Post(':id/cancel')
+  @UseGuards(SessionGuard, CsrfGuard)
+  async cancelBooking(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @CurrentUser('id') actorId: string,
+    @Req() req: any,
+  ) {
+    const userId = actorId || req?.user?.id || req?.headers?.['x-user-id'] || 'default-renter-id';
+    return this.bookingsService.cancelBooking(userId, id, reason);
+  }
+
+  @Post(':id/complete')
+  @UseGuards(SessionGuard, CsrfGuard)
+  async completeBooking(
+    @Param('id') id: string,
+    @CurrentUser('id') actorId: string,
+    @Req() req: any,
+  ) {
+    const userId = actorId || req?.user?.id || req?.headers?.['x-user-id'] || 'default-user-id';
+    return this.bookingsService.completeBooking(userId, id);
+  }
+
   @Get(':id')
   @UseGuards(OptionalSessionGuard)
   @PublicCsrf()
