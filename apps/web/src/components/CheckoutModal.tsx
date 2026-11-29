@@ -265,7 +265,7 @@ export function CheckoutModal({
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Bao gồm tiền thuê xe, phí bảo hiểm và tiền đặt cọc giữ xe (hoàn lại).
+                  Bao gồm tiền thuê xe, phí bảo hiểm, phí dịch vụ nền tảng (10%) và tiền đặt cọc giữ xe (hoàn lại).
                 </p>
               </div>
 

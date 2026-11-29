@@ -100,8 +100,11 @@ export function PricingQuoteWidget({
 
   const fallbackDaily = pricePerDayVnd * diffDays;
   const fallbackIns =
-    insurance === 'PREMIUM' ? 300000 * diffDays : insurance === 'STANDARD' ? 150000 * diffDays : 0;
-  const fallbackTotal = fallbackDaily + fallbackIns;
+    insurance === 'PREMIUM' ? 200000 * diffDays : insurance === 'STANDARD' ? 100000 * diffDays : 0;
+  const fallbackServiceFee = Math.round(fallbackDaily * 0.1);
+  const fallbackDeposit =
+    pricePerDayVnd > 2000000 ? 15000000 : pricePerDayVnd > 1000000 ? 10000000 : 5000000;
+  const fallbackTotal = fallbackDaily + fallbackIns + fallbackServiceFee + fallbackDeposit;
 
   return (
     <div
@@ -210,6 +213,23 @@ export function PricingQuoteWidget({
                 </span>
               </div>
             )}
+            {quote && quote.breakdown.peakSurchargeVnd > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Phụ phí ngày cuối tuần</span>
+                <span>
+                  +{new Intl.NumberFormat('vi-VN').format(quote.breakdown.peakSurchargeVnd)} ₫
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between text-slate-600">
+              <span>Phí dịch vụ nền tảng (10%)</span>
+              <span>
+                {new Intl.NumberFormat('vi-VN').format(
+                  quote ? quote.serviceFeeVnd : fallbackServiceFee,
+                )}{' '}
+                ₫
+              </span>
+            </div>
             {quote && quote.breakdown.discountVnd > 0 && (
               <div className="flex justify-between text-emerald-600 font-medium">
                 <span>Khuyến mãi giảm trừ</span>
@@ -219,7 +239,10 @@ export function PricingQuoteWidget({
             <div className="flex justify-between text-slate-500 text-xs">
               <span>Tiền đặt cọc xe (hoàn lại sau khi trả xe)</span>
               <span>
-                {new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : 5000000)} ₫
+                {new Intl.NumberFormat('vi-VN').format(
+                  quote ? quote.depositVnd : fallbackDeposit,
+                )}{' '}
+                ₫
               </span>
             </div>
             <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900 text-base">
