@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class SubmitLicenseDto {
   @IsNotEmpty()
@@ -21,11 +21,11 @@ export class SubmitLicenseDto {
   @IsString()
   expiryDate!: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  frontImageId!: string;
+  frontImageId?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  backImageId!: string;
+  backImageId?: string;
 }

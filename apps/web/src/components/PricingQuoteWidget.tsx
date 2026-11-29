@@ -2,20 +2,24 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { fetchPricingPreviewApi, type Quote } from '../lib/api';
+import { fetchPricingPreviewApi, type Quote, type VehicleDetail } from '../lib/api';
+import { CheckoutModal } from './CheckoutModal';
 
 interface PricingQuoteWidgetProps {
   vehicleId: string;
   pricePerDayVnd: number;
   keylessSupported: boolean;
+  vehicle?: VehicleDetail | null;
 }
 
 export function PricingQuoteWidget({
   vehicleId,
   pricePerDayVnd,
   keylessSupported,
+  vehicle,
 }: PricingQuoteWidgetProps) {
   const router = useRouter();
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -80,14 +84,18 @@ export function PricingQuoteWidget({
   }, [startAt, endAt, insurance]);
 
   const handleProceedBooking = () => {
-    if (!quote || !startAt || !endAt) return;
-    const params = new URLSearchParams({
-      vehicleId,
-      startAt: new Date(startAt).toISOString(),
-      endAt: new Date(endAt).toISOString(),
-      insurance,
-    });
-    router.push(`/checkout?${params.toString()}`);
+    if (!startAt || !endAt) return;
+    if (vehicle) {
+      setIsCheckoutOpen(true);
+    } else {
+      const params = new URLSearchParams({
+        vehicleId,
+        startAt: new Date(startAt).toISOString(),
+        endAt: new Date(endAt).toISOString(),
+        insurance,
+      });
+      router.push(`/checkout?${params.toString()}`);
+    }
   };
 
   const fallbackDaily = pricePerDayVnd * diffDays;
@@ -237,6 +245,18 @@ export function PricingQuoteWidget({
           Chưa trừ tiền ngay. Bạn có thể kiểm tra thông tin ở bước tiếp theo.
         </p>
       </div>
+
+      {isCheckoutOpen && vehicle && (
+        <CheckoutModal
+          isOpen={isCheckoutOpen}
+          onClose={() => setIsCheckoutOpen(false)}
+          vehicle={vehicle}
+          startAt={startAt}
+          endAt={endAt}
+          insurancePackage={insurance}
+          expectedTotalVnd={quote ? quote.totalVnd : fallbackTotal}
+        />
+      )}
     </div>
   );
 }

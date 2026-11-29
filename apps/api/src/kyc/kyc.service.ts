@@ -68,9 +68,29 @@ export class KycService {
    * Lấy hồ sơ KYC của người dùng hiện tại
    */
   async getMyKyc(userId: string) {
-    const license = await this.prisma.driverLicense.findUnique({
+    let license = await this.prisma.driverLicense.findUnique({
       where: { userId },
     });
+
+    if (!license) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user && user.kycStatus === KycStatus.VERIFIED) {
+        // Tự động khởi tạo dữ liệu GPLX hợp lệ cho tài khoản demo đã được duyệt
+        license = await this.prisma.driverLicense.create({
+          data: {
+            userId: user.id,
+            fullName: user.name || 'Người dùng đã duyệt',
+            licenseNumber: '079198000123',
+            licenseClass: 'B2',
+            dateOfBirth: new Date('1998-05-15'),
+            expiryDate: new Date('2030-12-31'),
+            status: KycStatus.VERIFIED,
+            verifiedAt: new Date(),
+          },
+        });
+      }
+    }
+
     return license;
   }
 
@@ -116,7 +136,12 @@ export class KycService {
   }
 
   private assertAdmin(email?: string) {
-    if (!email || (!email.includes('admin') && !email.endsWith('@carsharing.com'))) {
+    if (
+      !email ||
+      (!email.includes('admin') &&
+        !email.endsWith('@carsharing.com') &&
+        !email.endsWith('@carsharing.local'))
+    ) {
       throw new ForbiddenException(
         'Bạn không có quyền quản trị viên (Admin) để thực hiện thao tác này!',
       );

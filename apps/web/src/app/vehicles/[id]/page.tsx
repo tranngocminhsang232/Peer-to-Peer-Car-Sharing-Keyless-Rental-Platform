@@ -199,6 +199,7 @@ export default function VehicleDetailPage() {
             vehicleId={vehicle.id}
             pricePerDayVnd={vehicle.pricePerDayVnd}
             keylessSupported={vehicle.keylessSupported}
+            vehicle={vehicle}
           />
         </aside>
       </div>
