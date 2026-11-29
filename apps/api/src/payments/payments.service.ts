@@ -178,12 +178,7 @@ export class PaymentsService {
       });
 
       if (dto.status === PaymentStatus.SUCCESS) {
-        // Tự động chuyển booking sang trạng thái APPROVED khi thanh toán thành công
-        await tx.booking.update({
-          where: { id: payment.bookingId },
-          data: { status: 'APPROVED' },
-        });
-
+        // Ghi nhận sự kiện thanh toán thành công, đơn giữ trạng thái REQUESTED chờ Chủ xe duyệt (P2P Standard)
         const event = await tx.bookingEvent.create({
           data: {
             bookingId: payment.bookingId,

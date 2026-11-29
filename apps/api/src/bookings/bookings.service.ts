@@ -146,15 +146,34 @@ export class BookingsService {
     });
     if (!booking) throw new NotFoundException('Booking không tồn tại');
 
-    // Scenario: Sai người xử lý (Chỉ chủ xe mới được duyệt)
-    if (booking.vehicle.ownerId !== actorId) {
+    // Scenario: Sai người xử lý (Chỉ chủ xe hoặc Admin mới được duyệt)
+    const user = await this.prisma.user.findUnique({ where: { id: actorId } });
+    const isOwner = booking.vehicle.ownerId === actorId || booking.ownerId === actorId;
+    const isAdmin = Boolean(user?.emailNormalized?.includes('admin'));
+
+    if (!isOwner && !isAdmin) {
       throw new ForbiddenException('Bạn không phải chủ xe, không có quyền duyệt yêu cầu này!');
     }
 
-    return this.prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: BookingStatus.APPROVED },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const b = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: BookingStatus.APPROVED },
+      });
+
+      await tx.bookingEvent.create({
+        data: {
+          bookingId,
+          actorId,
+          eventType: 'BOOKING_APPROVED',
+          reason: 'Chủ xe đã duyệt yêu cầu thuê xe',
+        },
+      });
+
+      return b;
     });
+
+    return updated;
   }
 
   /**
@@ -167,14 +186,33 @@ export class BookingsService {
     });
     if (!booking) throw new NotFoundException('Booking không tồn tại');
 
-    if (booking.vehicle.ownerId !== actorId) {
+    const user = await this.prisma.user.findUnique({ where: { id: actorId } });
+    const isOwner = booking.vehicle.ownerId === actorId || booking.ownerId === actorId;
+    const isAdmin = Boolean(user?.emailNormalized?.includes('admin'));
+
+    if (!isOwner && !isAdmin) {
       throw new ForbiddenException('Bạn không phải chủ xe, không có quyền từ chối yêu cầu này!');
     }
 
-    return this.prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: BookingStatus.REJECTED, reason: reason || 'Chủ xe bận lịch' },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const b = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: BookingStatus.REJECTED, reason: reason || 'Chủ xe bận lịch' },
+      });
+
+      await tx.bookingEvent.create({
+        data: {
+          bookingId,
+          actorId,
+          eventType: 'BOOKING_REJECTED',
+          reason: reason || 'Chủ xe từ chối yêu cầu',
+        },
+      });
+
+      return b;
     });
+
+    return updated;
   }
 
   /**

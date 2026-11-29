@@ -8,6 +8,8 @@ import { useDialog } from '../../../lib/use-dialog';
 import {
   fetchBookingDetailApi,
   cancelBookingApi,
+  approveBookingApi,
+  rejectBookingApi,
   fetchCsrfToken,
   type Booking,
 } from '../../../lib/api';
@@ -22,6 +24,7 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [cancelReason, setCancelReason] = useState('Khách đổi lịch trình');
   const [showCancelModal, setShowCancelModal] = useState(false);
 
@@ -59,6 +62,41 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
       setActionMsg(err?.message || 'Không thể hủy chuyến. Vui lòng kiểm tra lại điều kiện hủy!');
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handleOwnerApprove = async () => {
+    if (!booking) return;
+    setApproving(true);
+    setActionMsg(null);
+    try {
+      const token = csrfToken || (await fetchCsrfToken().catch(() => ''));
+      const updated = await approveBookingApi(booking.id, token);
+      setBooking(updated);
+      setActionMsg('✓ Đã phê duyệt yêu cầu đặt xe thành công! Khách hàng có thể bắt đầu nhận xe qua Keyless.');
+    } catch (err: any) {
+      setActionMsg(err?.message || 'Không thể duyệt yêu cầu. Vui lòng kiểm tra lại quyền chủ xe!');
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const handleOwnerReject = async () => {
+    if (!booking) return;
+    const reason = prompt('Nhập lý do từ chối yêu cầu thuê xe:', 'Chủ xe bận đột xuất');
+    if (!reason) return;
+
+    setApproving(true);
+    setActionMsg(null);
+    try {
+      const token = csrfToken || (await fetchCsrfToken().catch(() => ''));
+      const updated = await rejectBookingApi(booking.id, reason, token);
+      setBooking(updated);
+      setActionMsg('Đã từ chối yêu cầu đặt xe.');
+    } catch (err: any) {
+      setActionMsg(err?.message || 'Không thể từ chối yêu cầu.');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -142,6 +180,8 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
   }
 
   const isRenter = user && user.id === booking.renterId;
+  const isOwnerOrAdmin =
+    user && (user.id === booking.ownerId || Boolean(user.email?.includes('admin')));
   const canCancel = isRenter && (booking.status === 'REQUESTED' || booking.status === 'APPROVED');
 
   return (
@@ -164,6 +204,28 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
 
         {/* Các action tương ứng trạng thái */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* Quick action cho Chủ xe hoặc Admin khi đơn đang REQUESTED */}
+          {booking.status === 'REQUESTED' && isOwnerOrAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={handleOwnerApprove}
+                disabled={approving}
+                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {approving ? 'Đang duyệt...' : '✓ Duyệt cho thuê'}
+              </button>
+              <button
+                type="button"
+                onClick={handleOwnerReject}
+                disabled={approving}
+                className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 flex items-center gap-1.5 disabled:opacity-50"
+              >
+                ✕ Từ chối
+              </button>
+            </>
+          )}
+
           {canCancel && (
             <button
               id="cancel-booking-btn"
@@ -220,6 +282,23 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
           className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-xs font-semibold text-blue-800"
         >
           {actionMsg}
+        </div>
+      )}
+
+      {/* Banner thông báo trạng thái REQUESTED */}
+      {booking.status === 'REQUESTED' && (
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-start gap-3">
+          <span className="text-xl">⏳</span>
+          <div className="space-y-1">
+            <h3 className="font-bold text-amber-950">Đang chờ Chủ xe phê duyệt (P2P Rental)</h3>
+            <p className="text-amber-800 leading-relaxed">
+              Bạn đã thanh toán cọc giữ chỗ thành công cho chuyến đi này. Yêu cầu đang được gửi đến Chủ xe{' '}
+              <strong>{booking.owner?.name || 'Chủ xe'}</strong> để xem xét.
+            </p>
+            <p className="text-amber-700 text-[11px]">
+              Sau khi Chủ xe phê duyệt (tại trang <Link href="/owner/requests" className="underline font-semibold">Chủ xe ➔ Yêu cầu thuê</Link>), hệ thống sẽ mở quyền <strong>Biên bản bàn giao (Check-in)</strong> và <strong>Khóa ảo Keyless</strong> để bạn bắt đầu nhận xe.
+            </p>
+          </div>
         </div>
       )}
 

@@ -120,9 +120,9 @@ function PayVerifyContent() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold text-slate-900">Đã xác nhận thanh toán!</h2>
+            <h2 className="text-2xl font-bold text-slate-900">Đã xác nhận thanh toán cọc!</h2>
             <p className="mt-2 text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-              Giao dịch <strong>{ref}</strong> đã được ghi nhận thành công. Màn hình máy tính của bạn sẽ tự động chuyển hướng trong giây lát.
+              Giao dịch <strong>{ref}</strong> đã ghi nhận thành công. Yêu cầu đặt xe đang được chuyển đến Chủ xe để phê duyệt. Màn hình máy tính sẽ tự động chuyển hướng.
             </p>
 
             <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-100 p-4 text-xs text-left space-y-2">

@@ -124,9 +124,9 @@ export function PaymentQrModal({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold text-slate-900">Thanh toán thành công!</h2>
+            <h2 className="text-2xl font-bold text-slate-900">Thanh toán cọc thành công!</h2>
             <p className="mt-2 text-sm text-slate-600">
-              Hệ thống đã xác nhận tiền cọc của bạn. Đang chuyển đến chi tiết chuyến đi...
+              Hệ thống đã ghi nhận tiền thanh toán cọc. Yêu cầu đang được gửi đến Chủ xe để phê duyệt...
             </p>
           </div>
         ) : (
