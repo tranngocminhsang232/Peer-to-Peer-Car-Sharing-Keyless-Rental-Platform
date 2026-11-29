@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { fetchPublicPaymentStatusApi, simulatePaymentApi } from '../lib/api';
+import { fetchPublicPaymentStatusApi } from '../lib/api';
 
 interface PaymentQrModalProps {
   isOpen: boolean;
@@ -24,7 +24,6 @@ export function PaymentQrModal({
 }: PaymentQrModalProps) {
   const [status, setStatus] = useState<'PENDING' | 'SUCCESS' | 'FAILED'>('PENDING');
   const [secondsLeft, setSecondsLeft] = useState(600); // 10 minutes
-  const [simulating, setSimulating] = useState(false);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -76,21 +75,6 @@ export function PaymentQrModal({
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
     };
   }, [isOpen, transactionRef, status, onPaymentSuccess]);
-
-  const handleSimulatePayment = async () => {
-    setSimulating(true);
-    try {
-      await simulatePaymentApi({ transactionRef, status: 'SUCCESS' });
-      setStatus('SUCCESS');
-      setTimeout(() => {
-        onPaymentSuccess();
-      }, 1500);
-    } catch (err: any) {
-      alert(err?.message || 'Giả lập thanh toán thất bại');
-    } finally {
-      setSimulating(false);
-    }
-  };
 
   const copyToClipboard = (text: string, label: string) => {
     if (navigator.clipboard) {
@@ -183,9 +167,6 @@ export function PaymentQrModal({
                   <p className="mt-1.5 text-[10px] font-semibold text-slate-700">
                     📱 Quét bằng Camera / Zalo
                   </p>
-                  <p className="text-[9px] text-slate-500">
-                    Tự động xác nhận sau khi quét
-                  </p>
                 </div>
 
                 {/* Bank Details */}
@@ -244,28 +225,24 @@ export function PaymentQrModal({
               </div>
             </div>
 
-            {/* Footer cố định ở đáy, không bao giờ bị cắt nút */}
-            <div className="border-t border-slate-100 bg-slate-50/90 px-5 py-3 shrink-0">
-              <div className="flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-white bg-white shadow-xs transition-colors"
-                >
-                  Để sau
-                </button>
-                <button
-                  type="button"
-                  disabled={simulating}
-                  onClick={handleSimulatePayment}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-md hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 flex items-center justify-center gap-1.5 transition-all"
-                >
-                  {simulating ? 'Đang xác nhận...' : '⚡ Xác nhận thanh toán ngay (Sandbox)'}
-                </button>
+            {/* Footer cố định ở đáy */}
+            <div className="border-t border-slate-100 bg-slate-50/90 px-5 py-3 shrink-0 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                </span>
+                <span className="text-[11px] font-medium text-slate-600">
+                  Đang chờ nhận chuyển khoản...
+                </span>
               </div>
-              <p className="mt-1.5 text-center text-[10px] text-slate-400">
-                Chế độ Sandbox: Dùng điện thoại quét mã QR hoặc bấm nút trên để xác nhận.
-              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-white bg-white shadow-xs transition-colors"
+              >
+                Để sau
+              </button>
             </div>
           </>
         )}
