@@ -9,6 +9,11 @@ import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
+// Hỗ trợ serialize BigInt sang Number an toàn cho JSON responses
+BigInt.prototype.toJSON = function () {
+  return Number(this);
+};
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const require = createRequire(import.meta.url);

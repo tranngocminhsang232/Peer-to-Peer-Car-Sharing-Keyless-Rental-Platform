@@ -561,6 +561,7 @@ export async function fetchBookingsApi(params?: {
 export async function fetchBookingDetailApi(id: string): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}`, {
     method: 'GET',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
     },
@@ -635,6 +636,7 @@ export async function createPaymentIntentApi(
 ): Promise<Payment> {
   const res = await fetch('/api/v1/payments/create-intent', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',

@@ -90,20 +90,47 @@ export class BookingsService {
       throw new ConflictException('Xe đã bị giữ lịch trong khoảng thời gian được yêu cầu!');
     }
 
-    // 6. Tạo booking mới với trạng thái REQUESTED
+    // 6. Tạo booking mới với trạng thái REQUESTED và snapshot chiết tính
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24); // Hết hạn sau 24h nếu chủ xe không duyệt
 
-    const booking = await this.prisma.booking.create({
-      data: {
-        vehicleId,
-        renterId,
-        ownerId: vehicle.ownerId,
-        startAt: startDate,
-        endAt: endDate,
-        status: BookingStatus.REQUESTED,
-        requestExpiresAt: expiresAt,
-      },
+    const days = Math.max(
+      1,
+      Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)),
+    );
+    const subtotal = vehicle.pricePerDayVnd * BigInt(days);
+    const serviceFee = (subtotal * BigInt(10)) / BigInt(100);
+    const deposit = BigInt(5000000);
+    const total = subtotal + serviceFee + deposit;
+
+    const booking = await this.prisma.$transaction(async (tx) => {
+      const b = await tx.booking.create({
+        data: {
+          vehicleId,
+          renterId,
+          ownerId: vehicle.ownerId,
+          startAt: startDate,
+          endAt: endDate,
+          status: BookingStatus.REQUESTED,
+          requestExpiresAt: expiresAt,
+        },
+      });
+
+      await tx.pricingSnapshot.create({
+        data: {
+          bookingId: b.id,
+          currency: 'VND',
+          pricePerDayVnd: vehicle.pricePerDayVnd,
+          rentalDays: days,
+          subtotalVnd: subtotal,
+          serviceFeeVnd: serviceFee,
+          depositVnd: deposit,
+          totalVnd: total,
+          pricingVersion: 'daily-v1',
+        },
+      });
+
+      return b;
     });
 
     return booking;
@@ -151,11 +178,43 @@ export class BookingsService {
   }
 
   async getBookingById(bookingId: string, actorId?: string) {
-    const booking = await this.prisma.booking.findUnique({
+    let booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { vehicle: true, renter: true },
+      include: {
+        vehicle: true,
+        renter: true,
+        pricingSnapshot: true,
+        payments: true,
+      },
     });
     if (!booking) throw new NotFoundException('Booking không tồn tại');
+
+    // Tự động khởi tạo pricingSnapshot nếu thiếu (cho các đơn cũ)
+    if (!booking.pricingSnapshot && booking.vehicle) {
+      const days = Math.max(
+        1,
+        Math.ceil((booking.endAt.getTime() - booking.startAt.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+      const subtotal = booking.vehicle.pricePerDayVnd * BigInt(days);
+      const serviceFee = (subtotal * BigInt(10)) / BigInt(100);
+      const deposit = BigInt(5000000);
+      const total = subtotal + serviceFee + deposit;
+
+      const createdSnapshot = await this.prisma.pricingSnapshot.create({
+        data: {
+          bookingId: booking.id,
+          currency: 'VND',
+          pricePerDayVnd: booking.vehicle.pricePerDayVnd,
+          rentalDays: days,
+          subtotalVnd: subtotal,
+          serviceFeeVnd: serviceFee,
+          depositVnd: deposit,
+          totalVnd: total,
+          pricingVersion: 'daily-v1',
+        },
+      });
+      booking = { ...booking, pricingSnapshot: createdSnapshot };
+    }
 
     // BR-02 & NFR-02: PII Masking - Che giấu biển số và địa chỉ chi tiết cho đến khi booking được duyệt
     const canSeePrivate =
@@ -166,11 +225,24 @@ export class BookingsService {
 
     return {
       ...booking,
-      vehicle: {
-        ...booking.vehicle,
-        plateNormalized: canSeePrivate ? booking.vehicle.plateNormalized : null,
-        pickupAddress: canSeePrivate ? booking.vehicle.pickupAddress : null,
-      },
+      vehicle: booking.vehicle
+        ? {
+            ...booking.vehicle,
+            pricePerDayVnd: Number(booking.vehicle.pricePerDayVnd),
+            plateNormalized: canSeePrivate ? booking.vehicle.plateNormalized : null,
+            pickupAddress: canSeePrivate ? booking.vehicle.pickupAddress : null,
+          }
+        : null,
+      pricingSnapshot: booking.pricingSnapshot
+        ? {
+            ...booking.pricingSnapshot,
+            pricePerDayVnd: Number(booking.pricingSnapshot.pricePerDayVnd),
+            subtotalVnd: Number(booking.pricingSnapshot.subtotalVnd),
+            serviceFeeVnd: Number(booking.pricingSnapshot.serviceFeeVnd),
+            depositVnd: Number(booking.pricingSnapshot.depositVnd),
+            totalVnd: Number(booking.pricingSnapshot.totalVnd),
+          }
+        : null,
     };
   }
 }

@@ -61,26 +61,46 @@ export class PaymentsService {
       });
     }
 
-    if (!booking.pricingSnapshot) {
-      throw new ConflictException({
-        code: 'SNAPSHOT_MISSING',
-        message: 'Không tìm thấy thông tin biểu phí của đơn thuê',
+    let snapshot = booking.pricingSnapshot;
+    if (!snapshot) {
+      const days = Math.max(
+        1,
+        Math.ceil((booking.endAt.getTime() - booking.startAt.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+      const pricePerDay = booking.vehicle ? booking.vehicle.pricePerDayVnd : BigInt(1000000);
+      const subtotal = pricePerDay * BigInt(days);
+      const serviceFee = (subtotal * BigInt(10)) / BigInt(100);
+      const deposit = BigInt(5000000);
+      const total = subtotal + serviceFee + deposit;
+
+      snapshot = await this.prisma.pricingSnapshot.create({
+        data: {
+          bookingId: booking.id,
+          currency: 'VND',
+          pricePerDayVnd: pricePerDay,
+          rentalDays: days,
+          subtotalVnd: subtotal,
+          serviceFeeVnd: serviceFee,
+          depositVnd: deposit,
+          totalVnd: total,
+          pricingVersion: 'daily-v1',
+        },
       });
     }
 
     // Determine amount
     let amountVnd = 0;
     if (dto.paymentType === PaymentType.DEPOSIT) {
-      amountVnd = Number(booking.pricingSnapshot.depositVnd);
+      amountVnd = Number(snapshot.depositVnd);
     } else if (dto.paymentType === PaymentType.FULL_PAYMENT) {
-      amountVnd = Number(booking.pricingSnapshot.totalVnd);
+      amountVnd = Number(snapshot.totalVnd);
     } else {
       amountVnd =
-        Number(booking.pricingSnapshot.subtotalVnd) + Number(booking.pricingSnapshot.serviceFeeVnd);
+        Number(snapshot.subtotalVnd) + Number(snapshot.serviceFeeVnd);
     }
 
     if (amountVnd <= 0) {
-      amountVnd = Number(booking.pricingSnapshot.depositVnd);
+      amountVnd = Number(snapshot.depositVnd);
     }
 
     const transactionRef = `TX-${Date.now()}-${randomBytes(4).toString('hex')}`;

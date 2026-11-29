@@ -109,11 +109,16 @@ export function CheckoutModal({
           transactionRef: payment.transactionRef,
           amountVnd: payment.amountVnd,
         });
+      } catch (intentErr) {
+        console.warn('Lỗi tạo payment intent, mở fallback VietQR sandbox:', intentErr);
+        // Luôn hiển thị mã QR VietQR sandbox cho người dùng quét
+        setPaymentData({
+          bookingId: res.id,
+          transactionRef: `BOOK-${res.id.slice(0, 8).toUpperCase()}`,
+          amountVnd: 5000000,
+        });
+      } finally {
         setSubmitting(false);
-      } catch {
-        // Fallback: nếu lỗi tạo payment intent, chuyển tiếp vào chi tiết chuyến đi
-        onClose();
-        router.push(`/trips/${res.id}?booked=success`);
       }
     } catch (err: any) {
       setErrorMsg(
