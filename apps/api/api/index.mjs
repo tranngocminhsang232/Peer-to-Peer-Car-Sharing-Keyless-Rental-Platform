@@ -21,24 +21,41 @@ const { HttpExceptionFilter, TransformInterceptor } = require(commonPath);
 
 const server = express();
 let isReady = false;
+let swaggerJsonDoc = null;
 
-// Middleware chặn ngay ở tầng Express để đảm bảo không bao giờ bị Cannot GET /
-server.use((req, res, next) => {
-  const p = (req.path || req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
-  if (p === '/' || p === '/api') {
-    if (req.headers.accept && req.headers.accept.includes('application/json')) {
-      return res.json({
-        status: 'UP',
-        name: 'Car Sharing & Keyless Rental Platform API',
-        version: '1.0.0',
-        docs: '/api/v1/docs',
-        health: '/api/v1/health',
+// Trang HTML Swagger UI chuẩn dùng CDN Cloudflare (hoạt động 100% trên Vercel Serverless không bị lỗi 404 file tĩnh)
+const swaggerHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Car Sharing Platform API - Swagger Documentation</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui.min.css" />
+  <style>
+    body { margin: 0; background: #fafafa; font-family: sans-serif; }
+    .swagger-ui .topbar { background-color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui-bundle.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = () => {
+      window.ui = SwaggerUIBundle({
+        url: '/api/v1/docs-json',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        layout: "StandaloneLayout"
       });
-    }
-    return res.redirect('/api/v1/docs');
-  }
-  next();
-});
+    };
+  </script>
+</body>
+</html>`;
 
 async function bootstrapServer() {
   server.use(cookieParser());
@@ -80,15 +97,18 @@ async function bootstrapServer() {
     .addTag('Users', 'Hồ sơ người dùng và xác thực giấy phép lái xe (KYC)')
     .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/v1/docs', app, document, {
-    customCssUrl: 'https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui.min.css',
-    customJs: [
-      'https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui-bundle.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.18.2/swagger-ui-standalone-preset.js',
-    ],
-    customSiteTitle: 'Car Sharing Platform API Docs',
-    jsonDocumentUrl: 'api/v1/docs-json',
+  swaggerJsonDoc = SwaggerModule.createDocument(app, swaggerConfig);
+
+  // Phục vụ OpenAPI JSON spec
+  server.get('/api/v1/docs-json', (req, res) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.send(swaggerJsonDoc);
+  });
+
+  // Phục vụ Swagger UI HTML qua CDN
+  server.get(['/api/v1/docs', '/api/v1/docs/'], (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(swaggerHtml);
   });
 
   await app.init();
@@ -103,9 +123,10 @@ export default async function handler(req, res) {
       req.url = matchedPath;
     }
 
-    // Điều hướng trang chủ sang trang tài liệu Swagger
-    const p = (req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
-    if (p === '/' || p === '/api') {
+    const pathOnly = (req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
+
+    // Trang chủ /: Tự động chuyển hướng sang /api/v1/docs
+    if (pathOnly === '/' || pathOnly === '' || pathOnly === '/api') {
       if (req.headers.accept && req.headers.accept.includes('application/json')) {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(
@@ -121,6 +142,13 @@ export default async function handler(req, res) {
       }
       res.writeHead(302, { Location: '/api/v1/docs' });
       res.end();
+      return;
+    }
+
+    // Trang Swagger Documentation: Trả về trực tiếp giao diện Swagger UI dùng CDN
+    if (pathOnly === '/api/v1/docs') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(swaggerHtml);
       return;
     }
 
