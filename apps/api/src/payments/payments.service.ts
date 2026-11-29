@@ -90,7 +90,9 @@ export class PaymentsService {
 
     // Determine amount
     let amountVnd = 0;
-    if (dto.paymentType === PaymentType.DEPOSIT) {
+    if (dto.amountVnd && dto.amountVnd > 0) {
+      amountVnd = dto.amountVnd;
+    } else if (dto.paymentType === PaymentType.DEPOSIT) {
       amountVnd = Number(snapshot.depositVnd);
     } else if (dto.paymentType === PaymentType.FULL_PAYMENT) {
       amountVnd = Number(snapshot.totalVnd);
@@ -176,6 +178,12 @@ export class PaymentsService {
       });
 
       if (dto.status === PaymentStatus.SUCCESS) {
+        // Tự động chuyển booking sang trạng thái APPROVED khi thanh toán thành công
+        await tx.booking.update({
+          where: { id: payment.bookingId },
+          data: { status: 'APPROVED' },
+        });
+
         const event = await tx.bookingEvent.create({
           data: {
             bookingId: payment.bookingId,
@@ -211,9 +219,44 @@ export class PaymentsService {
   }
 
   async simulatePayment(dto: SimulatePaymentDto): Promise<PaymentResponseDto> {
-    const payment = await this.prisma.payment.findUnique({
+    let payment = await this.prisma.payment.findUnique({
       where: { transactionRef: dto.transactionRef },
     });
+
+    if (!payment) {
+      let booking: any = null;
+      if (dto.transactionRef.startsWith('TX-')) {
+        const prefix = dto.transactionRef.replace('TX-', '').toLowerCase();
+        const recentBookings = await this.prisma.booking.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          include: { pricingSnapshot: true },
+        });
+        booking = recentBookings.find((b) => b.id.toLowerCase().startsWith(prefix)) || null;
+      } else {
+        booking = await this.prisma.booking.findFirst({
+          where: { id: dto.transactionRef },
+          include: { pricingSnapshot: true },
+        }).catch(() => null);
+      }
+
+      if (booking) {
+        const amountVnd = booking.pricingSnapshot?.totalVnd || BigInt(5000000);
+        payment = await this.prisma.payment.create({
+          data: {
+            bookingId: booking.id,
+            renterId: booking.renterId,
+            amountVnd,
+            paymentType: PaymentType.FULL_PAYMENT,
+            status: PaymentStatus.PENDING,
+            provider: 'SANDBOX_GATEWAY',
+            transactionRef: dto.transactionRef,
+            paymentUrl: `/pay/verify?ref=${dto.transactionRef}`,
+            signature: computePaymentSignature(dto.transactionRef, Number(amountVnd), PaymentStatus.PENDING),
+          },
+        });
+      }
+    }
 
     if (!payment) {
       throw new NotFoundException({
@@ -258,10 +301,46 @@ export class PaymentsService {
   }
 
   async getPublicPaymentByRef(transactionRef: string): Promise<PaymentResponseDto> {
-    const payment = await this.prisma.payment.findUnique({
+    let payment = await this.prisma.payment.findUnique({
       where: { transactionRef },
       include: { booking: { include: { vehicle: true } } },
     });
+
+    if (!payment) {
+      let booking: any = null;
+      if (transactionRef.startsWith('TX-')) {
+        const prefix = transactionRef.replace('TX-', '').toLowerCase();
+        const recentBookings = await this.prisma.booking.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          include: { vehicle: true, pricingSnapshot: true },
+        });
+        booking = recentBookings.find((b) => b.id.toLowerCase().startsWith(prefix)) || null;
+      } else {
+        booking = await this.prisma.booking.findFirst({
+          where: { id: transactionRef },
+          include: { vehicle: true, pricingSnapshot: true },
+        }).catch(() => null);
+      }
+
+      if (booking) {
+        const amountVnd = booking.pricingSnapshot?.totalVnd || BigInt(5000000);
+        payment = await this.prisma.payment.create({
+          data: {
+            bookingId: booking.id,
+            renterId: booking.renterId,
+            amountVnd,
+            paymentType: PaymentType.FULL_PAYMENT,
+            status: PaymentStatus.PENDING,
+            provider: 'SANDBOX_GATEWAY',
+            transactionRef,
+            paymentUrl: `/pay/verify?ref=${transactionRef}`,
+            signature: computePaymentSignature(transactionRef, Number(amountVnd), PaymentStatus.PENDING),
+          },
+          include: { booking: { include: { vehicle: true } } },
+        });
+      }
+    }
 
     if (!payment) {
       throw new NotFoundException({

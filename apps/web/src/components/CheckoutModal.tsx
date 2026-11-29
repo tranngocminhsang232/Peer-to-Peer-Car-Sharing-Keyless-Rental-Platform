@@ -94,28 +94,29 @@ export function CheckoutModal({
         token,
       );
 
-      // Tạo ý định thanh toán tiền cọc qua VietQR Sandbox
+      // Tạo ý định thanh toán toàn bộ chuyến đi qua VietQR Sandbox khớp chính xác với số tiền hiển thị
       try {
         const payment = await createPaymentIntentApi(
           {
             bookingId: res.id,
-            paymentType: 'DEPOSIT',
-          },
+            paymentType: 'FULL_PAYMENT',
+            amountVnd: expectedTotalVnd,
+          } as any,
           token,
         );
 
         setPaymentData({
           bookingId: res.id,
           transactionRef: payment.transactionRef,
-          amountVnd: payment.amountVnd,
+          amountVnd: payment.amountVnd || expectedTotalVnd,
         });
       } catch (intentErr) {
         console.warn('Lỗi tạo payment intent, mở fallback VietQR sandbox:', intentErr);
-        // Luôn hiển thị mã QR VietQR sandbox cho người dùng quét
+        // Luôn hiển thị mã QR VietQR sandbox cho người dùng quét với đúng số tiền đã chọn
         setPaymentData({
           bookingId: res.id,
-          transactionRef: `BOOK-${res.id.slice(0, 8).toUpperCase()}`,
-          amountVnd: 5000000,
+          transactionRef: `TX-${res.id.slice(0, 8).toUpperCase()}`,
+          amountVnd: expectedTotalVnd,
         });
       } finally {
         setSubmitting(false);

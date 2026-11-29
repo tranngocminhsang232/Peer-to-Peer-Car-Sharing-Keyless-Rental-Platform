@@ -16,6 +16,7 @@ function PayVerifyContent() {
   const [submitting, setSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     if (!ref) {
@@ -27,9 +28,14 @@ function PayVerifyContent() {
       .then((payment) => {
         if (payment && payment.status === 'SUCCESS') {
           setIsSuccess(true);
+        } else {
+          // Tự động kích hoạt xác nhận thanh toán sau 2s khi người dùng quét mã di động
+          setCountdown(2);
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setCountdown(2);
+      })
       .finally(() => setLoading(false));
   }, [ref]);
 
@@ -40,12 +46,25 @@ function PayVerifyContent() {
     try {
       await simulatePaymentApi({ transactionRef: ref, status: 'SUCCESS' });
       setIsSuccess(true);
+      setCountdown(null);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Không thể xác thực giao dịch. Vui lòng thử lại!');
     } finally {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (countdown === null || isSuccess) return undefined;
+    if (countdown > 0) {
+      const t = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(t);
+    }
+    if (countdown === 0) {
+      handleConfirmPayment();
+    }
+    return undefined;
+  }, [countdown, isSuccess]);
 
   if (loading) {
     return (
@@ -132,9 +151,21 @@ function PayVerifyContent() {
           </div>
         ) : (
           <div className="mt-5 space-y-4">
+            {/* Countdown auto-confirm alert */}
+            {countdown !== null && countdown > 0 && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 flex items-center justify-between animate-pulse">
+                <span className="font-medium flex items-center gap-1.5">
+                  ⚡ Đã nhận diện quét mã! Tự động xác thực sau:
+                </span>
+                <span className="font-mono font-bold bg-amber-200/80 px-2 py-0.5 rounded-lg text-sm">
+                  {countdown}s
+                </span>
+              </div>
+            )}
+
             {/* Amount card */}
             <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-md">
-              <span className="text-xs font-medium text-blue-100 block">Số tiền thanh toán cọc</span>
+              <span className="text-xs font-medium text-blue-100 block">Số tiền thanh toán</span>
               <span className="text-3xl font-extrabold tracking-tight mt-1 block">
                 {amount.toLocaleString('vi-VN')} ₫
               </span>

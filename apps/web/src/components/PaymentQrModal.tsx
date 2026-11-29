@@ -141,7 +141,7 @@ export function PaymentQrModal({
                   <h2 className="text-lg font-bold text-slate-900">Thanh toán qua VietQR</h2>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Quét mã để xác thực thanh toán tiền cọc giữ xe
+                  Quét mã để hoàn tất thanh toán chuyến đi
                 </p>
               </div>
               <button
@@ -189,7 +189,7 @@ export function PaymentQrModal({
               {/* Bank Details */}
               <div className="space-y-2.5 text-xs">
                 <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Số tiền cọc</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Số tiền thanh toán</span>
                   <div className="flex items-center justify-between mt-0.5">
                     <span className="text-base font-extrabold text-blue-600">
                       {amountVnd.toLocaleString('vi-VN')} ₫

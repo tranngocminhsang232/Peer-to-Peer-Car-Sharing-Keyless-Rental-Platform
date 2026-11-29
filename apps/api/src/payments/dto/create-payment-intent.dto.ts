@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, Matches } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { PaymentType } from '@prisma/client';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,6 +20,15 @@ export class CreatePaymentIntentDto {
   @IsOptional()
   @IsEnum(PaymentType)
   paymentType: PaymentType = PaymentType.DEPOSIT;
+
+  @ApiPropertyOptional({
+    example: 7200000,
+    description: 'Số tiền thanh toán dự kiến (VND)',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amountVnd?: number;
 
   @ApiPropertyOptional({
     example: 'http://localhost:3000/bookings/20000000-0000-0000-0000-000000000001',
