@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '../../../lib/auth-context';
 
 interface PendingKycItem {
   id: string;
@@ -13,6 +14,15 @@ interface PendingKycItem {
 }
 
 export default function AdminKycPage() {
+  const { user, isLoading } = useAuth();
+  const isAdmin = Boolean(
+    user &&
+      (user.email.toLowerCase().includes('admin') ||
+        user.name?.toLowerCase().includes('quản trị') ||
+        (user as any).role === 'ADMIN' ||
+        (user as any).capabilities?.includes('ADMIN'))
+  );
+
   const [items, setItems] = useState<PendingKycItem[]>([
     {
       id: 'k-1',
@@ -35,6 +45,36 @@ export default function AdminKycPage() {
   const handleVerify = (id: string, action: 'VERIFIED' | 'REJECTED') => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, status: action } : item)));
   };
+
+  if (isLoading) {
+    return (
+      <main className="site-container py-16 max-w-4xl mx-auto text-center">
+        <p className="text-sm text-slate-500">Đang xác thực quyền quản trị viên...</p>
+      </main>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <main className="site-container py-16 max-w-md mx-auto text-center">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-8 shadow-sm">
+          <span className="text-4xl">🛡️</span>
+          <h1 className="text-xl font-bold text-slate-900 mt-3">Yêu cầu quyền Quản trị viên</h1>
+          <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+            Khu vực này chỉ dành cho tài khoản Quản trị viên (Admin). Vui lòng đăng nhập bằng tài khoản quản trị để truy cập.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/"
+              className="inline-block rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              ← Về trang chủ
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="site-container py-8 max-w-4xl mx-auto">
