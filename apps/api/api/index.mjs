@@ -22,6 +22,24 @@ const { HttpExceptionFilter, TransformInterceptor } = require(commonPath);
 const server = express();
 let isReady = false;
 
+// Đăng ký route cho trang chủ ngay trên Express để không bao giờ bị Cannot GET /
+server.get(['/', '/api'], (req, res) => {
+  if (req.headers.accept && req.headers.accept.includes('application/json')) {
+    return res.json({
+      status: 'online',
+      name: 'Car Sharing & Keyless Rental Platform API',
+      version: '1.0.0',
+      docs: '/api/v1/docs/',
+      health: '/api/v1/health',
+    });
+  }
+  return res.redirect('/api/v1/docs/');
+});
+
+server.get('/api/v1/docs', (req, res) => {
+  return res.redirect('/api/v1/docs/');
+});
+
 async function bootstrapServer() {
   server.use(cookieParser());
   server.set('trust proxy', 1);
@@ -86,12 +104,26 @@ export default async function handler(req, res) {
     }
 
     // Tự động chuyển hướng trang chủ hoặc /api/v1/docs sang /api/v1/docs/ để tránh Cannot GET /
-    if (req.url === '/' || req.url === '') {
+    const cleanUrl = (req.url || '').split('?')[0];
+    if (cleanUrl === '/' || cleanUrl === '' || cleanUrl === '/api') {
+      if (req.headers.accept && req.headers.accept.includes('application/json')) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({
+            status: 'online',
+            name: 'Car Sharing & Keyless Rental Platform API',
+            version: '1.0.0',
+            docs: '/api/v1/docs/',
+            health: '/api/v1/health',
+          }),
+        );
+        return;
+      }
       res.writeHead(302, { Location: '/api/v1/docs/' });
       res.end();
       return;
     }
-    if (req.url === '/api/v1/docs') {
+    if (cleanUrl === '/api/v1/docs') {
       res.writeHead(302, { Location: '/api/v1/docs/' });
       res.end();
       return;
