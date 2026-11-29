@@ -132,7 +132,7 @@ function CheckoutContent() {
             Vui lòng chọn xe và tính toán thời gian thuê từ trang chi tiết xe trước khi thanh toán.
           </p>
           <Link
-            href="/vehicles"
+            href="/"
             className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
           >
             ← Tìm kiếm xe ngay

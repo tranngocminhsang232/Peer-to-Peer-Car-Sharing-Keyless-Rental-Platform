@@ -283,7 +283,7 @@ export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
                     onClick={() =>
                       void perform(
                         () => login(`${id}@carsharing.local`, 'DemoPassword123!'),
-                        id === 'admin' ? '/admin' : undefined,
+                        id === 'admin' ? '/admin/kyc' : undefined,
                       )
                     }
                     className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm transition-colors ${

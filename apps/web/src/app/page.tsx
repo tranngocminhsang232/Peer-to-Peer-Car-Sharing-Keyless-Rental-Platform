@@ -212,7 +212,7 @@ export default function HomePage() {
         <div className="site-container">
           <span className="footer-brand">CarShare.</span>
           <p>Cùng bạn chủ động trên mọi hành trình.</p>
-          <Link href="/owner/dashboard">Dành cho chủ xe</Link>
+          <Link href="/owner">Dành cho chủ xe</Link>
         </div>
       </footer>
     </>

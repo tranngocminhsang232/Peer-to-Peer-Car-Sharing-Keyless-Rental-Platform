@@ -6,10 +6,10 @@ import { useAuth } from '../lib/auth-context';
 import { AuthModal } from './AuthModal';
 
 const links = [
-  ['nav-profile-kyc-link', '/profile/kyc', 'Hồ sơ bằng lái'],
-  ['nav-renter-bookings-link', '/bookings', 'Chuyến đi của tôi'],
-  ['nav-owner-dashboard-link', '/owner/dashboard', 'Tổng quan chủ xe'],
-  ['nav-owner-bookings-link', '/owner/bookings', 'Quản lý yêu cầu thuê'],
+  ['nav-profile-kyc-link', '/kyc', 'Hồ sơ bằng lái'],
+  ['nav-renter-bookings-link', '/trips', 'Chuyến đi của tôi'],
+  ['nav-owner-dashboard-link', '/owner', 'Tổng quan chủ xe'],
+  ['nav-owner-bookings-link', '/owner/requests', 'Quản lý yêu cầu thuê'],
   ['nav-owner-vehicles-link', '/owner/vehicles', 'Xe của tôi'],
   ['nav-new-vehicle-link', '/owner/vehicles/new', 'Đăng xe cho thuê'],
 ] as const;
@@ -110,7 +110,7 @@ export function UserNav() {
           {isAdmin && (
             <Link
               id="nav-admin-link"
-              href="/admin"
+              href="/admin/kyc"
               className="font-semibold text-amber-700 hover:text-amber-800"
               onClick={() => setDropdownOpen(false)}
             >

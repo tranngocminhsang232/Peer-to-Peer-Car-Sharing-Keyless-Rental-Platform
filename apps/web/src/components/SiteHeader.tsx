@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation';
 import { UserNav } from './UserNav';
 
 const ownerLinks = [
-  ['/owner/dashboard', 'Tổng quan'],
-  ['/owner/bookings', 'Yêu cầu thuê'],
+  ['/owner', 'Tổng quan'],
+  ['/owner/requests', 'Yêu cầu thuê'],
   ['/owner/vehicles', 'Xe của tôi'],
   ['/owner/vehicles/new', 'Đăng xe'],
 ] as const;
@@ -45,17 +45,17 @@ export function SiteHeader() {
               Tìm xe
             </Link>
             <Link
-              href="/bookings"
+              href="/trips"
               aria-current={
-                pathname.startsWith('/bookings') || pathname === '/checkout' ? 'page' : undefined
+                pathname.startsWith('/trips') || pathname.startsWith('/bookings') || pathname === '/checkout' ? 'page' : undefined
               }
             >
               Chuyến đi
             </Link>
-            <Link href="/owner/dashboard" aria-current={owner ? 'page' : undefined}>
+            <Link href="/owner" aria-current={owner ? 'page' : undefined}>
               Chủ xe
             </Link>
-            <Link href="/admin" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
+            <Link href="/admin/kyc" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
               Quản trị
             </Link>
           </nav>
