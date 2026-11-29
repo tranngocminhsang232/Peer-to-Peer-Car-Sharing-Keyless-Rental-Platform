@@ -22,24 +22,6 @@ const { HttpExceptionFilter, TransformInterceptor } = require(commonPath);
 const server = express();
 let isReady = false;
 
-// Đăng ký route cho trang chủ ngay trên Express để không bao giờ bị Cannot GET /
-server.get(['/', '/api'], (req, res) => {
-  if (req.headers.accept && req.headers.accept.includes('application/json')) {
-    return res.json({
-      status: 'online',
-      name: 'Car Sharing & Keyless Rental Platform API',
-      version: '1.0.0',
-      docs: '/api/v1/docs/',
-      health: '/api/v1/health',
-    });
-  }
-  return res.redirect('/api/v1/docs/');
-});
-
-server.get('/api/v1/docs', (req, res) => {
-  return res.redirect('/api/v1/docs/');
-});
-
 async function bootstrapServer() {
   server.use(cookieParser());
   server.set('trust proxy', 1);
@@ -103,29 +85,163 @@ export default async function handler(req, res) {
       req.url = matchedPath;
     }
 
-    // Tự động chuyển hướng trang chủ hoặc /api/v1/docs sang /api/v1/docs/ để tránh Cannot GET /
-    const cleanUrl = (req.url || '').split('?')[0];
-    if (cleanUrl === '/' || cleanUrl === '' || cleanUrl === '/api') {
+    // Xử lý trực tiếp trang chủ / để 100% không bao giờ bị Cannot GET / và không bị lặp redirect
+    const pathOnly = (req.url || '').split('?')[0];
+    if (pathOnly === '/' || pathOnly === '' || pathOnly === '/api') {
       if (req.headers.accept && req.headers.accept.includes('application/json')) {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(
           JSON.stringify({
-            status: 'online',
+            status: 'UP',
             name: 'Car Sharing & Keyless Rental Platform API',
             version: '1.0.0',
-            docs: '/api/v1/docs/',
-            health: '/api/v1/health',
+            endpoints: {
+              docs: '/api/v1/docs',
+              docsJson: '/api/v1/docs-json',
+              health: '/api/v1/health',
+            },
           }),
         );
         return;
       }
-      res.writeHead(302, { Location: '/api/v1/docs/' });
-      res.end();
-      return;
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Car Sharing Platform API - Đề tài 18</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #090d16 0%, #0f172a 50%, #1e1b4b 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
     }
-    if (cleanUrl === '/api/v1/docs') {
-      res.writeHead(302, { Location: '/api/v1/docs/' });
-      res.end();
+    .card {
+      background: rgba(30, 41, 59, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 40px;
+      max-width: 620px;
+      width: 100%;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 40px rgba(59, 130, 246, 0.15);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+    p.desc {
+      font-size: 15px;
+      color: #94a3b8;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.6);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-2px);
+      color: #ffffff;
+    }
+    .footer-info {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">
+      <div class="badge-dot"></div>
+      API ONLINE • v1.0.0
+    </div>
+    <h1>🚗 Car Sharing & Keyless Rental API</h1>
+    <p class="desc">Cổng giao tiếp RESTful API Backend chính thức cho Đề tài 18 (Course 502045) — Công nghệ Phần mềm. Cơ sở dữ liệu và các vi dịch vụ đang vận hành ổn định.</p>
+    <div class="btn-group">
+      <a class="btn btn-primary" href="/api/v1/docs">
+        <span>📘 Mở Swagger API Documentation</span>
+        <span>→</span>
+      </a>
+      <a class="btn btn-secondary" href="/api/v1/health">
+        <span>🩺 Kiểm tra trạng thái Health Check</span>
+        <span>UP 🟢</span>
+      </a>
+    </div>
+    <div class="footer-info">
+      <span>Đề tài 18 • ĐH Quốc Tế</span>
+      <span>PostgreSQL • NestJS • Vercel</span>
+    </div>
+  </div>
+</body>
+</html>`);
       return;
     }
 
