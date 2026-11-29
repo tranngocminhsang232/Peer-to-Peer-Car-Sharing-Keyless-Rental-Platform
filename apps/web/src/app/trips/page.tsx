@@ -180,12 +180,22 @@ export default function TripsPage() {
                     đ
                   </span>
                 </div>
-                <Link
-                  href={`/trips/${b.id}`}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
-                >
-                  Chi tiết →
-                </Link>
+                <div className="flex items-center gap-2">
+                  {(b.status === 'APPROVED' || b.status === 'IN_PROGRESS') && (
+                    <Link
+                      href={`/trips/${b.id}/keyless`}
+                      className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm"
+                    >
+                      📱 Keyless
+                    </Link>
+                  )}
+                  <Link
+                    href={`/trips/${b.id}`}
+                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                  >
+                    Chi tiết →
+                  </Link>
+                </div>
               </div>
             </div>
           ))}

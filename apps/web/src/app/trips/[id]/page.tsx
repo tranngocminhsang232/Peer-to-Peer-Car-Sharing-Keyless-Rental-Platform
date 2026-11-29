@@ -163,7 +163,7 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
         </div>
 
         {/* Các action tương ứng trạng thái */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {canCancel && (
             <button
               id="cancel-booking-btn"
@@ -175,11 +175,40 @@ export default function TripDetailPage({ params }: { params?: { id?: string } })
             </button>
           )}
 
-          {/* Action cho Keyless / Nhận trả xe (M1-F07 preview) */}
+          {/* Action cho Keyless & Biên bản bàn giao */}
           {(booking.status === 'APPROVED' || booking.status === 'IN_PROGRESS') && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-xs font-semibold text-emerald-800">
-              📱 Sẵn sàng điều khiển Keyless & Nhận xe
-            </div>
+            <>
+              <Link
+                href={`/trips/${booking.id}/keyless`}
+                className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 flex items-center gap-1.5"
+              >
+                📱 Mở khóa ảo Keyless
+              </Link>
+              <Link
+                href={`/trips/${booking.id}/inspection`}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-sm"
+              >
+                📋 Biên bản bàn giao
+              </Link>
+            </>
+          )}
+
+          {/* Action sau khi chuyến đi hoàn tất */}
+          {booking.status === 'COMPLETED' && (
+            <>
+              <Link
+                href={`/trips/${booking.id}/settlement`}
+                className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 flex items-center gap-1.5"
+              >
+                💰 Quyết toán tiền cọc
+              </Link>
+              <Link
+                href={`/trips/${booking.id}/review`}
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 flex items-center gap-1.5"
+              >
+                ⭐ Đánh giá chuyến đi
+              </Link>
+            </>
           )}
         </div>
       </div>

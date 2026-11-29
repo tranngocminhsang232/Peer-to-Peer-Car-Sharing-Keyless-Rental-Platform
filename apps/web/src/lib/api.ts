@@ -446,6 +446,7 @@ export async function fetchMediaReadUrl(mediaId: string): Promise<string> {
 
 export async function fetchOwnerVehicles(): Promise<OwnerVehicle[]> {
   const res = await fetch('/api/v1/owner/vehicles', {
+    credentials: 'include',
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   });
@@ -551,6 +552,7 @@ export async function fetchBookingsApi(params?: {
 
   const res = await fetch(url, {
     method: 'GET',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
     },
@@ -573,6 +575,7 @@ export async function fetchBookingDetailApi(id: string): Promise<Booking> {
 export async function approveBookingApi(id: string, csrfToken: string): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/approve`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'x-csrf-token': csrfToken,
@@ -589,6 +592,7 @@ export async function rejectBookingApi(
 ): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/reject`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -607,6 +611,7 @@ export async function cancelBookingApi(
 ): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/cancel`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',

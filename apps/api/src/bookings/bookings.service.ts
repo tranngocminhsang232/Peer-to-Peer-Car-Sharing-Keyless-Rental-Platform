@@ -177,6 +177,72 @@ export class BookingsService {
     });
   }
 
+  /**
+   * Danh sách các đơn đặt xe (hỗ trợ phân hệ renter và owner)
+   */
+  async listBookings(
+    userId?: string,
+    perspective?: 'renter' | 'owner',
+    status?: BookingStatus,
+  ) {
+    const where: any = {};
+
+    if (userId) {
+      if (perspective === 'owner') {
+        where.ownerId = userId;
+      } else {
+        where.renterId = userId;
+      }
+    } else {
+      // Demo fallback: nếu chưa đăng nhập, hiển thị đơn demo của renter1 hoặc owner1
+      if (perspective === 'owner') {
+        where.ownerId = '00000000-0000-0000-0000-000000000001';
+      } else {
+        where.renterId = '00000000-0000-0000-0000-000000000003';
+      }
+    }
+
+    if (status) {
+      where.status = status;
+    }
+
+    const bookings = await this.prisma.booking.findMany({
+      where,
+      include: {
+        vehicle: true,
+        pricingSnapshot: true,
+        payments: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+
+    return {
+      data: bookings.map((b) => ({
+        ...b,
+        vehicle: b.vehicle
+          ? {
+              ...b.vehicle,
+              pricePerDayVnd: Number(b.vehicle.pricePerDayVnd),
+            }
+          : null,
+        pricingSnapshot: b.pricingSnapshot
+          ? {
+              ...b.pricingSnapshot,
+              pricePerDayVnd: Number(b.pricingSnapshot.pricePerDayVnd),
+              subtotalVnd: Number(b.pricingSnapshot.subtotalVnd),
+              serviceFeeVnd: Number(b.pricingSnapshot.serviceFeeVnd),
+              depositVnd: Number(b.pricingSnapshot.depositVnd),
+              totalVnd: Number(b.pricingSnapshot.totalVnd),
+            }
+          : null,
+      })),
+      meta: {
+        total: bookings.length,
+      },
+    };
+  }
+
   async getBookingById(bookingId: string, actorId?: string) {
     let booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
