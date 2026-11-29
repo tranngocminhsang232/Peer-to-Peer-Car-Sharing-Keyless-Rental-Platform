@@ -69,7 +69,7 @@ async function bootstrapServer() {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
-      forbidNonWhitelisted: true,
+      forbidNonWhitelisted: false,
       transform: true,
     }),
   );
@@ -121,6 +121,14 @@ export default async function handler(req, res) {
     const matchedPath = req.headers['x-matched-path'];
     if (matchedPath && req.url === '/api') {
       req.url = matchedPath;
+    }
+
+    // Loại bỏ query parameter do Vercel rewrite tự động chèn vào (như match=...)
+    if (req.url && (req.url.includes('match=') || req.url.includes('0='))) {
+      req.url = req.url
+        .replace(/([?&])match=[^&]*&?/g, '$1')
+        .replace(/([?&])0=[^&]*&?/g, '$1')
+        .replace(/[?&]$/, '');
     }
 
     const pathOnly = (req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
