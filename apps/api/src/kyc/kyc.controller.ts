@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { KycService } from './kyc.service';
 import { SubmitLicenseDto } from './dto/submit-license.dto';
 import { VerifyKycDto } from './dto/verify-kyc.dto';
@@ -13,13 +22,19 @@ export class KycController {
   @Post(['users/me/driver-license', 'kyc/license'])
   @PublicCsrf()
   async submitLicense(@Body() dto: SubmitLicenseDto, @Req() req: any) {
-    const userId = req.user?.id || req.headers['x-user-id'] || 'default-user-id';
+    const userId = req.user?.id || req.headers['x-user-id'];
+    if (!userId) {
+      throw new UnauthorizedException('Yêu cầu đăng nhập để nộp hồ sơ bằng lái xe');
+    }
     return this.kycService.submitLicense(userId, dto);
   }
 
   @Get(['users/me/driver-license', 'kyc/me'])
   async getMyKyc(@Req() req: any) {
-    const userId = req.user?.id || req.headers['x-user-id'] || 'default-user-id';
+    const userId = req.user?.id || req.headers['x-user-id'];
+    if (!userId) {
+      return null;
+    }
     return this.kycService.getMyKyc(userId);
   }
 

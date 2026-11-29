@@ -68,6 +68,12 @@ export class KycService {
    * Lấy hồ sơ KYC của người dùng hiện tại
    */
   async getMyKyc(userId: string) {
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(userId)) {
+      return null;
+    }
+
     let license = await this.prisma.driverLicense.findUnique({
       where: { userId },
     });
