@@ -33,7 +33,8 @@ export class BookingsController {
     @Req() req: any,
   ) {
     const renterId = actorId || req?.user?.id || req?.headers?.['x-user-id'] || 'default-renter-id';
-    return this.bookingsService.createBooking(renterId, dto);
+    const idempotencyKey = dto.idempotencyKey || req?.headers?.['idempotency-key'];
+    return this.bookingsService.createBooking(renterId, { ...dto, idempotencyKey });
   }
 
   @Post(':id/approve')
