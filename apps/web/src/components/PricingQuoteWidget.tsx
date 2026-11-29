@@ -175,8 +175,8 @@ export function PricingQuoteWidget({
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
           >
             <option value="BASIC">Bảo hiểm cơ bản (Đã bao gồm)</option>
-            <option value="STANDARD">Bảo hiểm tiêu chuẩn (+150.000 ₫/ngày)</option>
-            <option value="PREMIUM">Bảo hiểm toàn diện (+300.000 ₫/ngày)</option>
+            <option value="STANDARD">Bảo hiểm tiêu chuẩn (+100.000 ₫/ngày)</option>
+            <option value="PREMIUM">Bảo hiểm toàn diện (+200.000 ₫/ngày)</option>
           </select>
         </div>
 
