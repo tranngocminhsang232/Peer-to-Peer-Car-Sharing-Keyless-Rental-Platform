@@ -237,6 +237,22 @@ export class PaymentsService {
     return this.formatPaymentResponse(payment);
   }
 
+  async getPublicPaymentByRef(transactionRef: string): Promise<PaymentResponseDto> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { transactionRef },
+      include: { booking: { include: { vehicle: true } } },
+    });
+
+    if (!payment) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: `Không tìm thấy thông tin giao dịch ${transactionRef}`,
+      });
+    }
+
+    return this.formatPaymentResponse(payment);
+  }
+
   async settleDeposit(
     bookingId: string,
     actorId: string,

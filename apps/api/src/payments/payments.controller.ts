@@ -96,6 +96,20 @@ export class PaymentsController {
     return this.paymentsService.getDepositSettlement(bookingId, actorId);
   }
 
+  @Get('public-status/:ref')
+  @PublicCsrf()
+  @ApiOperation({
+    summary: 'Tra cứu công khai trạng thái giao dịch thanh toán QR (phục vụ di động & polling)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Trạng thái giao dịch thanh toán',
+    type: PaymentResponseDto,
+  })
+  async getPublicPaymentStatus(@Param('ref') ref: string): Promise<PaymentResponseDto> {
+    return this.paymentsService.getPublicPaymentByRef(ref);
+  }
+
   @Get(':ref')
   @UseGuards(SessionGuard)
   @ApiCookieAuth()

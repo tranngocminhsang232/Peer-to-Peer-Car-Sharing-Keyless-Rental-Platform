@@ -6,12 +6,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import {
   createBookingApi,
+  createPaymentIntentApi,
   fetchVehicleDetailApi,
   fetchDriverLicense,
   fetchCsrfToken,
   type VehicleDetail,
   type DriverLicense,
 } from '../../lib/api';
+import { PaymentQrModal } from '../../components/PaymentQrModal';
 
 function CheckoutContent() {
   const router = useRouter();
@@ -23,7 +25,6 @@ function CheckoutContent() {
   const endAt = searchParams.get('endAt') || '';
   const insurancePackage =
     (searchParams.get('insurancePackage') as 'BASIC' | 'STANDARD' | 'PREMIUM') || 'BASIC';
-  const voucherCode = searchParams.get('voucherCode') || undefined;
   const expectedTotalVnd = Number(searchParams.get('expectedTotalVnd') || 0);
   const pricingVersion = searchParams.get('pricingVersion') || 'daily-v1';
 
@@ -34,6 +35,13 @@ function CheckoutContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(true);
+
+  // VietQR Sandbox Payment State
+  const [paymentData, setPaymentData] = useState<{
+    bookingId: string;
+    transactionRef: string;
+    amountVnd: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!vehicleId) {
@@ -90,14 +98,31 @@ function CheckoutContent() {
           expectedTotalVnd,
           pricingVersion,
           insurancePackage,
-          voucherCode,
         },
         idempotencyKey,
         token,
       );
 
-      // Chuyển hướng đến trang chi tiết chuyến đi vừa tạo thành công
-      router.push(`/trips/${res.id}?booked=success`);
+      // Tạo ý định thanh toán tiền cọc qua cổng Sandbox VietQR
+      try {
+        const payment = await createPaymentIntentApi(
+          {
+            bookingId: res.id,
+            paymentType: 'DEPOSIT',
+          },
+          token,
+        );
+
+        setPaymentData({
+          bookingId: res.id,
+          transactionRef: payment.transactionRef,
+          amountVnd: payment.amountVnd,
+        });
+        setSubmitting(false);
+      } catch (payErr) {
+        // Nếu lỗi tạo payment intent, chuyển tiếp vào chi tiết chuyến đi
+        router.push(`/trips/${res.id}?booked=success`);
+      }
     } catch (err: any) {
       // Scenario: Lỗi tạo booking - hiển thị lỗi rõ ràng, không giả định đã đặt thành công
       setErrorMsg(
@@ -167,7 +192,7 @@ function CheckoutContent() {
           </div>
           <Link
             href={`/kyc?returnTo=${encodeURIComponent(
-              `/checkout?vehicleId=${vehicleId}&startAt=${startAt}&endAt=${endAt}&insurancePackage=${insurancePackage}${voucherCode ? `&voucherCode=${voucherCode}` : ''}&expectedTotalVnd=${expectedTotalVnd}&pricingVersion=${pricingVersion}`,
+              `/checkout?vehicleId=${vehicleId}&startAt=${startAt}&endAt=${endAt}&insurancePackage=${insurancePackage}&expectedTotalVnd=${expectedTotalVnd}&pricingVersion=${pricingVersion}`,
             )}`}
             className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
           >
@@ -278,12 +303,6 @@ function CheckoutContent() {
                 <span>Gói bảo hiểm:</span>
                 <span className="font-semibold text-slate-800">{insurancePackage}</span>
               </div>
-              {voucherCode && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Mã voucher:</span>
-                  <span className="font-semibold">{voucherCode}</span>
-                </div>
-              )}
               <div className="flex justify-between">
                 <span>Hình thức:</span>
                 <span className="text-xs font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
@@ -331,6 +350,26 @@ function CheckoutContent() {
           </div>
         </div>
       </div>
+
+      {paymentData && (
+        <PaymentQrModal
+          isOpen={Boolean(paymentData)}
+          onClose={() => {
+            const bId = paymentData.bookingId;
+            setPaymentData(null);
+            router.push(`/trips/${bId}`);
+          }}
+          bookingId={paymentData.bookingId}
+          transactionRef={paymentData.transactionRef}
+          amountVnd={paymentData.amountVnd}
+          vehicleName={`${vehicle.brand} ${vehicle.model}`}
+          onPaymentSuccess={() => {
+            const bId = paymentData.bookingId;
+            setPaymentData(null);
+            router.push(`/trips/${bId}?booked=success`);
+          }}
+        />
+      )}
     </main>
   );
 }

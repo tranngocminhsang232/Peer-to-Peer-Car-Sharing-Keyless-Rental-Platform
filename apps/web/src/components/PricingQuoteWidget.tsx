@@ -27,8 +27,6 @@ export function PricingQuoteWidget({
   const [startAt, setStartAt] = useState(formatDate(tomorrow));
   const [endAt, setEndAt] = useState(formatDate(nextTwoDays));
   const [insurance, setInsurance] = useState<'BASIC' | 'STANDARD' | 'PREMIUM'>('BASIC');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,7 +40,6 @@ export function PricingQuoteWidget({
     startDate: string,
     endDate: string,
     ins: 'BASIC' | 'STANDARD' | 'PREMIUM',
-    voucher?: string,
   ) => {
     if (!startDate || !endDate) return;
 
@@ -63,7 +60,6 @@ export function PricingQuoteWidget({
         sDate.toISOString(),
         eDate.toISOString(),
         ins,
-        voucher || undefined,
       );
       setQuote(result);
       setErrorMsg(null);
@@ -79,14 +75,9 @@ export function PricingQuoteWidget({
 
   useEffect(() => {
     if (startAt && endAt) {
-      calculateQuote(startAt, endAt, insurance, appliedVoucher);
+      calculateQuote(startAt, endAt, insurance);
     }
-  }, [startAt, endAt, insurance, appliedVoucher]);
-
-  const handleApplyVoucher = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAppliedVoucher(voucherCode.trim().toUpperCase());
-  };
+  }, [startAt, endAt, insurance]);
 
   const handleProceedBooking = () => {
     if (!quote || !startAt || !endAt) return;
@@ -96,7 +87,6 @@ export function PricingQuoteWidget({
       endAt: new Date(endAt).toISOString(),
       insurance,
     });
-    if (appliedVoucher) params.set('voucher', appliedVoucher);
     router.push(`/checkout?${params.toString()}`);
   };
 
@@ -179,34 +169,6 @@ export function PricingQuoteWidget({
           </select>
         </div>
 
-        <div>
-          <label htmlFor="voucher-input" className="block text-xs font-medium text-slate-700 mb-1">
-            Mã khuyến mãi
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="voucher-input"
-              type="text"
-              placeholder="VD: CHAOBANMOI"
-              value={voucherCode}
-              onChange={(e) => setVoucherCode(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleApplyVoucher}
-              disabled={loading || !voucherCode.trim()}
-              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50"
-            >
-              Áp dụng
-            </button>
-          </div>
-          {appliedVoucher && (
-            <p className="mt-1 text-xs text-emerald-600 font-medium">
-              ✓ Đã áp dụng mã: {appliedVoucher}
-            </p>
-          )}
-        </div>
 
         {errorMsg && (
           <div

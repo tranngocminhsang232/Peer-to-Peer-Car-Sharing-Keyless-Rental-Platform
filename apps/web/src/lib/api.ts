@@ -670,6 +670,18 @@ export async function fetchPaymentByRefApi(ref: string): Promise<Payment> {
   return json.data;
 }
 
+export async function fetchPublicPaymentStatusApi(ref: string): Promise<Payment> {
+  const res = await fetch(`/api/v1/payments/public-status/${encodeURIComponent(ref)}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
+  });
+  const json = await handleResponse<PaymentResponse>(res);
+  return json.data;
+}
+
 // -----------------------------------------------------------------------------
 // Inspection & Handover APIs (G4-01)
 // -----------------------------------------------------------------------------
