@@ -1,40 +1,102 @@
-name: Workspace checks
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master, main, develop]
   pull_request:
-    branches: [main, develop]
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [master, main, develop]
 
 jobs:
-  build-and-typecheck:
+  test-and-verify:
+    name: Build, Test & Smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: carsharing_dev
+          POSTGRES_PASSWORD: carsharing_secret_local
+          POSTGRES_DB: carsharing_dev
+        ports:
+          - 5432:5432
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      CI: 'true'
+      DATABASE_URL: 'postgresql://carsharing_dev:carsharing_secret_local@localhost:5432/carsharing_dev?schema=public'
+      TEST_DATABASE_URL: 'postgresql://carsharing_dev:carsharing_secret_local@localhost:5432/carsharing_test?schema=public'
+      DATABASE_TEST_URL: 'postgresql://carsharing_dev:carsharing_secret_local@localhost:5432/carsharing_test?schema=public'
+      S3_ENDPOINT: 'http://localhost:9000'
+      S3_BUCKET_PRIVATE: 'car-sharing-private'
+      S3_BUCKET: 'car-sharing-private'
+      S3_REGION: 'us-east-1'
+      S3_ACCESS_KEY: 'minioadmin'
+      S3_SECRET_KEY: 'minioadmin'
+      S3_ACCESS_KEY_ID: 'minioadmin'
+      S3_SECRET_ACCESS_KEY: 'minioadmin'
+      S3_FORCE_PATH_STYLE: 'true'
+      API_PORT: 4000
+      API_INTERNAL_URL: 'http://localhost:4000'
+      CORS_ORIGIN: 'http://localhost:3000'
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start MinIO S3 storage
+        run: |
+          docker compose -f infra/compose.yaml up -d minio minio-init
+          timeout 30s bash -c 'until curl -s http://localhost:9000/minio/health/live; do echo "Waiting for MinIO..."; sleep 1; done'
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
         with:
           version: 12.15.0
-      - uses: actions/setup-node@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
         with:
           node-version: 24.x
-          cache: pnpm
-      - name: Install dependencies
+          cache: 'pnpm'
+
+      - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
-      - name: Check formatting
+
+      - name: Prepare database and btree_gist extension
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U carsharing_dev -d postgres -c "CREATE DATABASE carsharing_test;"
+          docker exec ${{ job.services.postgres.id }} psql -U carsharing_dev -d carsharing_dev -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
+          docker exec ${{ job.services.postgres.id }} psql -U carsharing_dev -d carsharing_test -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
+
+      - name: Deploy Prisma migrations
+        run: |
+          pnpm exec prisma migrate deploy
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm exec prisma migrate deploy
+
+      - name: Seed demo data
+        run: pnpm db:seed
+
+      - name: Check code formatting (Prettier)
         run: pnpm run format:check
-      - name: Build workspace
+
+      - name: Build all packages
         run: pnpm run build
-      - name: Typecheck workspace
+
+      - name: Typecheck all workspaces
         run: pnpm run typecheck
-      - name: Run unit & regression tests
-        run: pnpm --filter @carsharing/api test
-      - name: Run platform readiness & health tests
-        run: pnpm --filter @carsharing/api test:readiness
+
+      - name: Run unit, constraint & e2e test suites
+        run: pnpm run test
+
+      - name: Install Playwright browsers
+        run: pnpm --filter @carsharing/web exec playwright install --with-deps chromium
+
+      - name: Run browser smoke tests
+        run: pnpm run test:smoke

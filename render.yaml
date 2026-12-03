@@ -1,0 +1,38 @@
+# Render Blueprint Configuration for Car Sharing Backend API
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: carsharing-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm run build:api
+    startCommand: pnpm run start:api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PREFIX
+        value: /api/v1
+      - key: CORS_ORIGIN
+        value: https://*.vercel.app,http://localhost:3000
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: S3_ENDPOINT
+        value: https://placeholder-s3.example.com
+      - key: S3_REGION
+        value: us-east-1
+      - key: S3_BUCKET_PRIVATE
+        value: car-sharing-private
+      - key: S3_ACCESS_KEY
+        value: placeholder-access-key
+      - key: S3_SECRET_KEY
+        value: placeholder-secret-key
+      - key: KEYLESS_SIMULATOR_TIMEOUT_MS
+        value: 5000
+      - key: KEYLESS_SIMULATOR_FAIL_RATE
+        value: 0

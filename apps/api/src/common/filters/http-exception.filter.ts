@@ -64,7 +64,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       }
     } else {
-      this.logger.error(`[${requestId}] ${request.method} - Unhandled server exception`);
+      // Lỗi không mong đợi (500) - Log trên server có lọc thông tin nhạy cảm
+      const sanitizedUrl = request.url;
+      const sanitizedMethod = request.method;
+      const errMessage = exception instanceof Error ? exception.message : String(exception);
+      const errStack = exception instanceof Error ? exception.stack : undefined;
+
+      this.logger.error(
+        `[${requestId}] ${sanitizedMethod} ${sanitizedUrl} - Unhandled Exception: ${errMessage}`,
+        errStack,
+      );
     }
 
     const errorBody: ApiErrorResponse = {

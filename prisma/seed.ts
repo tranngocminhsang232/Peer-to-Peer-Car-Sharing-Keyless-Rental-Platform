@@ -76,6 +76,7 @@ async function main() {
       emailNormalized: 'admin@carsharing.local',
       phone: '0909999999',
       passwordHash: DEMO_PASSWORD_HASH,
+      kycStatus: 'NONE' as const,
     },
     {
       id: DEMO_IDS.USERS.OWNER_1,
@@ -83,6 +84,7 @@ async function main() {
       emailNormalized: 'owner1@carsharing.local',
       phone: '0901111111',
       passwordHash: DEMO_PASSWORD_HASH,
+      kycStatus: 'VERIFIED' as const,
     },
     {
       id: DEMO_IDS.USERS.OWNER_2,
@@ -90,6 +92,7 @@ async function main() {
       emailNormalized: 'owner2@carsharing.local',
       phone: '0902222222',
       passwordHash: DEMO_PASSWORD_HASH,
+      kycStatus: 'VERIFIED' as const,
     },
     {
       id: DEMO_IDS.USERS.RENTER_1,
@@ -97,6 +100,7 @@ async function main() {
       emailNormalized: 'renter1@carsharing.local',
       phone: '0903333333',
       passwordHash: DEMO_PASSWORD_HASH,
+      kycStatus: 'VERIFIED' as const,
     },
     {
       id: DEMO_IDS.USERS.RENTER_2,
@@ -104,13 +108,19 @@ async function main() {
       emailNormalized: 'renter2@carsharing.local',
       phone: '0904444444',
       passwordHash: DEMO_PASSWORD_HASH,
+      kycStatus: 'VERIFIED' as const,
     },
   ];
 
   for (const u of usersData) {
     await prisma.user.upsert({
       where: { id: u.id },
-      update: { name: u.name, phone: u.phone, passwordHash: u.passwordHash },
+      update: {
+        name: u.name,
+        phone: u.phone,
+        passwordHash: u.passwordHash,
+        kycStatus: u.kycStatus,
+      },
       create: u,
     });
   }

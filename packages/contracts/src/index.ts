@@ -133,15 +133,3 @@ export type ReviewsListResponse = {
 export type VehicleReviewsResponse = {
   data: VehicleReviewsSummary;
 };
-
-export interface HealthCheckData {
-  status: 'UP' | 'DOWN';
-  timestamp: string;
-  services: {
-    database: 'UP' | 'DOWN';
-  };
-}
-
-export type HealthCheckResponse = {
-  data: HealthCheckData;
-};

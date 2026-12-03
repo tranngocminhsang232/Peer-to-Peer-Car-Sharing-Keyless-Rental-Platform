@@ -37,6 +37,13 @@ export class PaymentsService {
       include: {
         pricingSnapshot: true,
         vehicle: true,
+        payments: {
+          where: {
+            status: 'SUCCESS',
+            paymentType: { in: ['DEPOSIT', 'RENTAL_FEE', 'FULL_PAYMENT'] },
+          },
+          select: { amountVnd: true },
+        },
       },
     });
 
@@ -61,26 +68,55 @@ export class PaymentsService {
       });
     }
 
-    if (!booking.pricingSnapshot) {
+    let snapshot = booking.pricingSnapshot;
+    if (!snapshot) {
+      const days = Math.max(
+        1,
+        Math.ceil((booking.endAt.getTime() - booking.startAt.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+      const pricePerDay = booking.vehicle ? booking.vehicle.pricePerDayVnd : BigInt(1000000);
+      const subtotal = pricePerDay * BigInt(days);
+      const serviceFee = (subtotal * BigInt(10)) / BigInt(100);
+      const deposit = BigInt(5000000);
+      const total = subtotal + serviceFee + deposit;
+
+      snapshot = await this.prisma.pricingSnapshot.create({
+        data: {
+          bookingId: booking.id,
+          currency: 'VND',
+          pricePerDayVnd: pricePerDay,
+          rentalDays: days,
+          subtotalVnd: subtotal,
+          serviceFeeVnd: serviceFee,
+          depositVnd: deposit,
+          totalVnd: total,
+          pricingVersion: 'daily-v1',
+        },
+      });
+    }
+
+    const paidVnd = (booking.payments || []).reduce((sum, p) => sum + p.amountVnd, 0n);
+    if (paidVnd >= snapshot.totalVnd) {
       throw new ConflictException({
-        code: 'SNAPSHOT_MISSING',
-        message: 'Không tìm thấy thông tin biểu phí của đơn thuê',
+        code: 'ALREADY_PAID',
+        message: 'Chuyến đi đã được thanh toán đầy đủ.',
       });
     }
 
     // Determine amount
     let amountVnd = 0;
-    if (dto.paymentType === PaymentType.DEPOSIT) {
-      amountVnd = Number(booking.pricingSnapshot.depositVnd);
+    if (dto.amountVnd && dto.amountVnd > 0) {
+      amountVnd = dto.amountVnd;
+    } else if (dto.paymentType === PaymentType.DEPOSIT) {
+      amountVnd = Number(snapshot.depositVnd);
     } else if (dto.paymentType === PaymentType.FULL_PAYMENT) {
-      amountVnd = Number(booking.pricingSnapshot.totalVnd);
+      amountVnd = Number(snapshot.totalVnd);
     } else {
-      amountVnd =
-        Number(booking.pricingSnapshot.subtotalVnd) + Number(booking.pricingSnapshot.serviceFeeVnd);
+      amountVnd = Number(snapshot.subtotalVnd) + Number(snapshot.serviceFeeVnd);
     }
 
     if (amountVnd <= 0) {
-      amountVnd = Number(booking.pricingSnapshot.depositVnd);
+      amountVnd = Number(snapshot.depositVnd);
     }
 
     const transactionRef = `TX-${Date.now()}-${randomBytes(4).toString('hex')}`;
@@ -144,8 +180,34 @@ export class PaymentsService {
       return this.formatPaymentResponse(payment);
     }
 
+    if (Number(payment.amountVnd) !== dto.amountVnd) {
+      throw new ConflictException({
+        code: 'PAYMENT_AMOUNT_MISMATCH',
+        message: 'Số tiền thanh toán không khớp.',
+      });
+    }
+
     // 4. Update in transaction
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Serialize callbacks against checkout cancellation using the booking version.
+      const claim = await tx.booking.updateMany({
+        where: {
+          id: payment.bookingId,
+          version: payment.booking.version,
+          status: { in: ['REQUESTED', 'APPROVED'] },
+        },
+        data: { version: { increment: 1 } },
+      });
+      if (claim.count !== 1) {
+        throw new ConflictException({
+          code: 'PAYMENT_STATE_CHANGED',
+          message: 'Đơn đã thay đổi hoặc đã bị hủy. Vui lòng tải lại trạng thái.',
+        });
+      }
+
+      const resolved = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      if (resolved.status !== PaymentStatus.PENDING) return resolved;
+
       const p = await tx.payment.update({
         where: { id: payment.id },
         data: {
@@ -156,6 +218,7 @@ export class PaymentsService {
       });
 
       if (dto.status === PaymentStatus.SUCCESS) {
+        // Ghi nhận sự kiện thanh toán thành công, đơn giữ trạng thái REQUESTED chờ Chủ xe duyệt (P2P Standard)
         const event = await tx.bookingEvent.create({
           data: {
             bookingId: payment.bookingId,
@@ -173,6 +236,29 @@ export class PaymentsService {
             type: 'PAYMENT_RECEIVED',
           },
         });
+
+        if (
+          payment.booking.status === 'REQUESTED' &&
+          (payment.paymentType === PaymentType.DEPOSIT ||
+            payment.paymentType === PaymentType.FULL_PAYMENT)
+        ) {
+          const previousRequest = await tx.notification.findFirst({
+            where: {
+              bookingId: payment.bookingId,
+              userId: payment.booking.ownerId,
+              type: 'BOOKING_REQUESTED',
+            },
+          });
+          if (!previousRequest)
+            await tx.notification.create({
+              data: {
+                userId: payment.booking.ownerId,
+                bookingId: payment.bookingId,
+                eventId: event.id,
+                type: 'BOOKING_REQUESTED',
+              },
+            });
+        }
       } else {
         await tx.bookingEvent.create({
           data: {
@@ -182,6 +268,61 @@ export class PaymentsService {
             reason: `Giao dịch thanh toán ${payment.paymentType} thất bại hoặc bị hủy (${dto.status})`,
           },
         });
+
+        // Tự động chuyển booking sang CANCELLED và giải phóng lịch xe nếu booking đang ở REQUESTED
+        const currentBooking = await tx.booking.findUnique({
+          where: { id: payment.bookingId },
+        });
+        const confirmedPayment = await tx.payment.findFirst({
+          where: {
+            bookingId: payment.bookingId,
+            status: 'SUCCESS',
+            paymentType: { in: ['DEPOSIT', 'FULL_PAYMENT'] },
+          },
+        });
+
+        if (currentBooking && currentBooking.status === 'REQUESTED' && !confirmedPayment) {
+          await tx.booking.update({
+            where: { id: currentBooking.id },
+            data: {
+              status: 'CANCELLED',
+              reason: `Hủy đơn tự động do thanh toán không thành công hoặc bị khách hủy (${dto.status})`,
+              version: { increment: 1 },
+            },
+          });
+
+          await tx.vehicleCalendar.updateMany({
+            where: { bookingId: currentBooking.id, releasedAt: null },
+            data: { releasedAt: new Date() },
+          });
+
+          await tx.payment.updateMany({
+            where: { bookingId: currentBooking.id, status: 'PENDING' },
+            data: { status: 'CANCELLED' },
+          });
+
+          const usage = await tx.promotionUsage.findFirst({
+            where: { bookingId: currentBooking.id },
+          });
+          if (usage) {
+            await tx.promotion.update({
+              where: { id: usage.promotionId },
+              data: { usedCount: { decrement: 1 } },
+            });
+            await tx.promotionUsage.delete({ where: { id: usage.id } });
+          }
+
+          await tx.bookingEvent.create({
+            data: {
+              bookingId: currentBooking.id,
+              actorId: payment.renterId,
+              eventType: 'BOOKING_CANCELLED',
+              fromStatus: 'REQUESTED',
+              toStatus: 'CANCELLED',
+              reason: 'Tự động hủy đơn do giao dịch thanh toán thất bại hoặc bị hủy',
+            },
+          });
+        }
       }
 
       return p;
@@ -191,9 +332,50 @@ export class PaymentsService {
   }
 
   async simulatePayment(dto: SimulatePaymentDto): Promise<PaymentResponseDto> {
-    const payment = await this.prisma.payment.findUnique({
+    let payment = await this.prisma.payment.findUnique({
       where: { transactionRef: dto.transactionRef },
     });
+
+    if (!payment) {
+      let booking: any = null;
+      if (dto.transactionRef.startsWith('TX-')) {
+        const prefix = dto.transactionRef.replace('TX-', '').toLowerCase();
+        const recentBookings = await this.prisma.booking.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          include: { pricingSnapshot: true },
+        });
+        booking = recentBookings.find((b) => b.id.toLowerCase().startsWith(prefix)) || null;
+      } else {
+        booking = await this.prisma.booking
+          .findFirst({
+            where: { id: dto.transactionRef },
+            include: { pricingSnapshot: true },
+          })
+          .catch(() => null);
+      }
+
+      if (booking) {
+        const amountVnd = booking.pricingSnapshot?.totalVnd || BigInt(5000000);
+        payment = await this.prisma.payment.create({
+          data: {
+            bookingId: booking.id,
+            renterId: booking.renterId,
+            amountVnd,
+            paymentType: PaymentType.FULL_PAYMENT,
+            status: PaymentStatus.PENDING,
+            provider: 'SANDBOX_GATEWAY',
+            transactionRef: dto.transactionRef,
+            paymentUrl: `/pay/verify?ref=${dto.transactionRef}`,
+            signature: computePaymentSignature(
+              dto.transactionRef,
+              Number(amountVnd),
+              PaymentStatus.PENDING,
+            ),
+          },
+        });
+      }
+    }
 
     if (!payment) {
       throw new NotFoundException({
@@ -231,6 +413,64 @@ export class PaymentsService {
       throw new ForbiddenException({
         code: 'FORBIDDEN',
         message: 'Bạn không có quyền xem thông tin giao dịch thanh toán này',
+      });
+    }
+
+    return this.formatPaymentResponse(payment);
+  }
+
+  async getPublicPaymentByRef(transactionRef: string): Promise<PaymentResponseDto> {
+    let payment = await this.prisma.payment.findUnique({
+      where: { transactionRef },
+      include: { booking: { include: { vehicle: true } } },
+    });
+
+    if (!payment) {
+      let booking: any = null;
+      if (transactionRef.startsWith('TX-')) {
+        const prefix = transactionRef.replace('TX-', '').toLowerCase();
+        const recentBookings = await this.prisma.booking.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          include: { vehicle: true, pricingSnapshot: true },
+        });
+        booking = recentBookings.find((b) => b.id.toLowerCase().startsWith(prefix)) || null;
+      } else {
+        booking = await this.prisma.booking
+          .findFirst({
+            where: { id: transactionRef },
+            include: { vehicle: true, pricingSnapshot: true },
+          })
+          .catch(() => null);
+      }
+
+      if (booking) {
+        const amountVnd = booking.pricingSnapshot?.totalVnd || BigInt(5000000);
+        payment = await this.prisma.payment.create({
+          data: {
+            bookingId: booking.id,
+            renterId: booking.renterId,
+            amountVnd,
+            paymentType: PaymentType.FULL_PAYMENT,
+            status: PaymentStatus.PENDING,
+            provider: 'SANDBOX_GATEWAY',
+            transactionRef,
+            paymentUrl: `/pay/verify?ref=${transactionRef}`,
+            signature: computePaymentSignature(
+              transactionRef,
+              Number(amountVnd),
+              PaymentStatus.PENDING,
+            ),
+          },
+          include: { booking: { include: { vehicle: true } } },
+        });
+      }
+    }
+
+    if (!payment) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: `Không tìm thấy thông tin giao dịch ${transactionRef}`,
       });
     }
 

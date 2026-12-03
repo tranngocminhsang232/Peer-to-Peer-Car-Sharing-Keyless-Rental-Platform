@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '../lib/auth-context';
 import { UserNav } from './UserNav';
 
 const ownerLinks = [
@@ -14,6 +15,11 @@ const ownerLinks = [
 export function SiteHeader() {
   const pathname = usePathname();
   const owner = pathname.startsWith('/owner');
+  const { user } = useAuth();
+  const isAdmin = Boolean(
+    user &&
+    (user.email.toLowerCase().startsWith('admin') || user.name?.toLowerCase().includes('quản trị')),
+  );
   return (
     <>
       <a href="#main-content" className="skip-link">
@@ -55,9 +61,11 @@ export function SiteHeader() {
             <Link href="/owner/dashboard" aria-current={owner ? 'page' : undefined}>
               Chủ xe
             </Link>
-            <Link href="/admin" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
-              Quản trị
-            </Link>
+            {isAdmin && (
+              <Link href="/admin" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
+                Quản trị
+              </Link>
+            )}
           </nav>
           <UserNav />
         </div>

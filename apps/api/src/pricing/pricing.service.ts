@@ -116,6 +116,7 @@ export class PricingService {
     // 10. Check Calendar Availability
     const now = new Date();
     const conflict = await this.prisma.vehicleCalendar.findFirst({
+      include: { booking: { select: { status: true } } },
       where: {
         vehicleId: vehicle.id,
         releasedAt: null,
@@ -131,7 +132,11 @@ export class PricingService {
 
     const available = !conflict;
     const unavailableReason = conflict
-      ? 'Xe đã có lịch đặt hoặc chủ xe bận trong khoảng thời gian này'
+      ? conflict.kind === 'OWNER_BLOCK'
+        ? 'Chủ xe đã chặn lịch cho thuê trong khoảng thời gian này.'
+        : conflict.booking?.status === 'IN_PROGRESS'
+          ? 'Xe đang có chuyến thuê trùng với khoảng thời gian đã chọn.'
+          : 'Xe đã có lịch đặt trong khoảng thời gian này.'
       : undefined;
 
     return {

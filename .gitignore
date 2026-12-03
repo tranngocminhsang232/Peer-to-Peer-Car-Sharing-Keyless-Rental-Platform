@@ -1,20 +1,58 @@
+# Dependencies
 node_modules/
 .pnpm-store/
+
+# Production builds
 .next/
 dist/
-build/
 out/
+build/
+
+# Testing & Reports
 coverage/
 playwright-report/
 test-results/
+
+# Environment files
 .env
 .env.*
 !.env.example
+
+# Cache & Build Info
 *.tsbuildinfo
 .turbo/
 .cache/
-*.log
+
+# Internal reviews & tools cache
+.document-review/
+.taste-skill/
+.agents/
+__pycache__/
+*.pyc
+feat/
+
+# OS & Editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+*.log
+pnpm-debug.log*
+
+# Reports & Documentation (kept local, excluded from public repo)
+*.docx
+*.pdf
+*.zip
+scratch/
+backups/
+image.png
+docs/
+DOCUMENTATION_STATUS.md
+INTEGRATION_VERIFICATION_*.md
+KYC_CONTINUATION.md
+PROJECT_CONTEXT.md
+PROJECT_REPORT_CONTEXT.md
+GOOGLE_OAUTH_SETUP.md
+BAO_CAO_VA_SOURCE_CODE_AUDIT.md
+HUONG_DAN_CHAY_LOCAL.md
+

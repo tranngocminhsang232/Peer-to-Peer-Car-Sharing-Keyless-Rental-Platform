@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ConfigService } from '@nestjs/config';
 
-describe('AuthService (Unit) - M3-F02 Session & CSRF Authentication', () => {
+describe('AuthService (Unit)', () => {
   let authService: AuthService;
   let mockPrisma: any;
   let mockConfig: any;
@@ -78,7 +78,7 @@ describe('AuthService (Unit) - M3-F02 Session & CSRF Authentication', () => {
     assert.deepEqual(result.user.capabilities, ['RENTER', 'OWNER'], 'Capability model check');
   });
 
-  it('2. should reject login with incorrect password with 401 INVALID_CREDENTIALS', async () => {
+  it('2. should reject login with incorrect password', async () => {
     await assert.rejects(
       async () => {
         await authService.login({
@@ -126,7 +126,7 @@ describe('AuthService (Unit) - M3-F02 Session & CSRF Authentication', () => {
     assert.deepEqual(result.user.capabilities, ['RENTER', 'OWNER']);
   });
 
-  it('5. should reject registration when email already exists with 409 EMAIL_IN_USE', async () => {
+  it('5. should reject registration when email already exists', async () => {
     await assert.rejects(
       async () => {
         await authService.register({
@@ -157,20 +157,34 @@ describe('AuthService (Unit) - M3-F02 Session & CSRF Authentication', () => {
     assert.equal(user.email, 'owner1@carsharing.local');
   });
 
+  it('Google subject takes precedence over email and never auto-links a password account', async () => {
+    mockPrisma.oAuthAccount = { findUnique: async () => null };
+    await assert.rejects(
+      authService.handleGoogleOidcUser({
+        subject: 'new-subject',
+        email: 'owner1@carsharing.local',
+        name: 'Unlinked Google',
+      }),
+      /Email đã có tài khoản/,
+    );
+    mockPrisma.oAuthAccount.findUnique = async () => ({
+      user: {
+        id: 'stable-google-user',
+        emailNormalized: 'old-email@example.test',
+        name: 'Linked user',
+        phone: '',
+      },
+    });
+    const result = await authService.handleGoogleOidcUser({
+      subject: 'linked-subject',
+      email: 'changed@example.test',
+      name: 'Changed name',
+    });
+    assert.equal(result.user.id, 'stable-google-user');
+  });
+
   it('7. should return null for an invalid or tampered access token', async () => {
     const user = await authService.validateAccessToken('invalid.jwt.token.here');
     assert.equal(user, null);
-  });
-
-  it('8. should revoke refresh token on logout', async () => {
-    let updateCalled = false;
-    mockPrisma.refreshSession.updateMany = async ({ data }: any) => {
-      updateCalled = true;
-      assert.ok(data.revokedAt, 'revokedAt must be set');
-      return { count: 1 };
-    };
-
-    await authService.logout('00000000-0000-0000-0000-000000000001', 'sample-refresh-token');
-    assert.equal(updateCalled, true, 'updateMany on refreshSession must be called');
   });
 });

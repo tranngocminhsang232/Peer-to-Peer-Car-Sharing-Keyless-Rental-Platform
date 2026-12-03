@@ -1,30 +1,26 @@
 import { defineConfig, devices } from '@playwright/test';
-import fs from 'node:fs';
 
-const localChrome =
-  'C:\\Users\\ADMIN\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe';
-const localHeadlessShell =
-  'C:\\Users\\ADMIN\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe';
-
-const executablePath = fs.existsSync(localHeadlessShell)
-  ? localHeadlessShell
-  : fs.existsSync(localChrome)
-    ? localChrome
-    : undefined;
+if (!process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile('../../.env');
+  } catch {
+    try {
+      process.loadEnvFile();
+    } catch {}
+  }
+}
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './test',
+  testMatch: '**/*.spec.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
+    baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
-    launchOptions: {
-      ...(executablePath ? { executablePath } : {}),
-    },
   },
   projects: [
     {
@@ -32,11 +28,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command:
-      "node -e \"const cp=require('child_process');function s(){const p=cp.spawn('cmd.exe',['/c','pnpm dev'],{stdio:'inherit'});p.on('exit',c=>{if(c!==0)s();});}s();\"",
-    url: 'http://localhost:3000',
-    reuseExistingServer: true,
-    timeout: 60000,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @carsharing/api start:prod',
+      port: 4000,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30000,
+    },
+    {
+      command: 'pnpm --filter @carsharing/web start',
+      port: 3000,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30000,
+    },
+  ],
 });

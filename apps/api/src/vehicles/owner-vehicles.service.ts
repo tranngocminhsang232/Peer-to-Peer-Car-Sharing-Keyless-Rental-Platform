@@ -251,6 +251,17 @@ export class OwnerVehiclesService {
     return this.mapToDto(updated);
   }
 
+  async unpublishVehicle(vehicleId: string, ownerId: string): Promise<OwnerVehicleDto> {
+    // Ownership is checked before changing state; existing bookings remain intact.
+    await this.getOwnerVehicleById(vehicleId, ownerId);
+    const updated = await this.prisma.vehicle.update({
+      where: { id: vehicleId, ownerId },
+      data: { status: VehicleStatus.ARCHIVED, version: { increment: 1 } },
+      include: { amenities: true, photos: { orderBy: { position: 'asc' } } },
+    });
+    return this.mapToDto(updated);
+  }
+
   async publishVehicle(vehicleId: string, ownerId: string): Promise<OwnerVehicleDto> {
     const vehicle = await this.prisma.vehicle.findUnique({
       where: { id: vehicleId },

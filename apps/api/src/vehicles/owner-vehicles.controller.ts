@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -27,6 +26,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { SessionGuard } from '../auth/guards/session.guard';
+import { ParseUuidPipe } from '../common/pipes/parse-uuid.pipe';
+import { KycVerifiedGuard } from '../users/guards/kyc-verified.guard';
 import { CreateVehicleDto, OwnerVehicleDto, UpdateVehicleDto } from './dto/owner-vehicle.dto';
 import { OwnerVehiclesService } from './owner-vehicles.service';
 
@@ -36,7 +37,7 @@ export class OwnerVehiclesController {
   constructor(private readonly ownerVehiclesService: OwnerVehiclesService) {}
 
   @Post()
-  @UseGuards(SessionGuard, CsrfGuard)
+  @UseGuards(SessionGuard, CsrfGuard, KycVerifiedGuard)
   @ApiCookieAuth('access_token')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Chủ xe đăng ký tạo xe mới (trạng thái DRAFT)' })
@@ -46,6 +47,7 @@ export class OwnerVehiclesController {
     type: OwnerVehicleDto,
   })
   @ApiBadRequestResponse({ description: 'Dữ liệu đầu vào không hợp lệ' })
+  @ApiForbiddenResponse({ description: 'KYC_REQUIRED: Chủ xe chưa được xác thực KYC' })
   @ApiConflictResponse({ description: 'Biển số xe đã được đăng ký trên hệ thống' })
   async createVehicle(
     @CurrentUser() user: AuthenticatedUser,
@@ -80,7 +82,7 @@ export class OwnerVehiclesController {
   @ApiForbiddenResponse({ description: 'Không có quyền truy cập xe của chủ khác' })
   async getOwnerVehicleById(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('id', ParseUuidPipe) id: string,
   ): Promise<OwnerVehicleDto> {
     return this.ownerVehiclesService.getOwnerVehicleById(id, user.id);
   }
@@ -99,7 +101,7 @@ export class OwnerVehiclesController {
   @ApiForbiddenResponse({ description: 'Không có quyền cập nhật xe của chủ khác' })
   async updateVehicle(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('id', ParseUuidPipe) id: string,
     @Body() dto: UpdateVehicleDto,
   ): Promise<OwnerVehicleDto> {
     return this.ownerVehiclesService.updateVehicle(id, user.id, dto);
@@ -107,7 +109,7 @@ export class OwnerVehiclesController {
 
   @Post(':id/publish')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(SessionGuard, CsrfGuard)
+  @UseGuards(SessionGuard, CsrfGuard, KycVerifiedGuard)
   @ApiCookieAuth('access_token')
   @ApiBearerAuth()
   @ApiOperation({
@@ -119,14 +121,32 @@ export class OwnerVehiclesController {
     type: OwnerVehicleDto,
   })
   @ApiNotFoundResponse({ description: 'Không tìm thấy xe' })
-  @ApiForbiddenResponse({ description: 'Không có quyền publish xe của chủ khác' })
+  @ApiForbiddenResponse({ description: 'Chủ xe chưa được xác thực KYC hoặc không sở hữu xe' })
   @ApiUnprocessableEntityResponse({
     description: 'Xe chưa đủ điều kiện publish (thiếu ảnh hoặc giấy tờ)',
   })
   async publishVehicle(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('id', ParseUuidPipe) id: string,
   ): Promise<OwnerVehicleDto> {
     return this.ownerVehiclesService.publishVehicle(id, user.id);
+  }
+
+  @Post(':id/unpublish')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(SessionGuard, CsrfGuard)
+  @ApiCookieAuth('access_token')
+  @ApiOperation({ summary: 'Tạm ngừng nhận đặt xe mới; giữ nguyên các chuyến đã đặt' })
+  @ApiOkResponse({
+    description: 'Xe chuyển sang ARCHIVED và được ẩn khỏi tìm kiếm',
+    type: OwnerVehicleDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy xe' })
+  @ApiForbiddenResponse({ description: 'Chỉ chủ xe được tạm ngừng cho thuê' })
+  async unpublishVehicle(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUuidPipe) id: string,
+  ): Promise<OwnerVehicleDto> {
+    return this.ownerVehiclesService.unpublishVehicle(id, user.id);
   }
 }

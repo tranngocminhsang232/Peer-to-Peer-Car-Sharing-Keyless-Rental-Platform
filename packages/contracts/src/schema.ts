@@ -871,6 +871,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/owner/vehicles/{id}/unpublish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Tạm ngừng nhận đặt xe mới; giữ nguyên các chuyến đã đặt */
+    post: operations['OwnerVehiclesController_unpublishVehicle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1757,6 +1774,11 @@ export interface components {
       phone: string;
     };
     BookingResponseDto: {
+      /**
+       * @description Đã thanh toán đủ tổng tiền chuyến đi; có trong API chi tiết.
+       * @example true
+       */
+      isFullyPaid?: boolean;
       /** @example 20000000-0000-0000-0000-000000000001 */
       id: string;
       /** @example 10000000-0000-0000-0000-000000000001 */
@@ -2866,6 +2888,13 @@ export interface operations {
         };
         content?: never;
       };
+      /** @description KYC_REQUIRED: Chủ xe chưa được xác thực KYC */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
       /** @description Biển số xe đã được đăng ký trên hệ thống */
       409: {
         headers: {
@@ -2978,7 +3007,7 @@ export interface operations {
           'application/json': components['schemas']['OwnerVehicleDto'];
         };
       };
-      /** @description Không có quyền publish xe của chủ khác */
+      /** @description Chủ xe chưa được xác thực KYC hoặc không sở hữu xe */
       403: {
         headers: {
           [name: string]: unknown;
@@ -3870,6 +3899,42 @@ export interface operations {
         content: {
           'application/json': components['schemas']['VehicleReviewsSummaryDto'];
         };
+      };
+    };
+  };
+  OwnerVehiclesController_unpublishVehicle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Xe chuyển sang ARCHIVED và được ẩn khỏi tìm kiếm */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerVehicleDto'];
+        };
+      };
+      /** @description Chỉ chủ xe được tạm ngừng cho thuê */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Không tìm thấy xe */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

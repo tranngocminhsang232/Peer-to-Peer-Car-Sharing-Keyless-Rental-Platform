@@ -1,78 +1,125 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 
 interface VehicleGalleryProps {
-  vehicleId: string;
+  photos?: string[];
   brand: string;
   model: string;
-  photoUrls?: string[];
+  year: number;
+  carType: string;
+  keylessSupported?: boolean;
 }
 
-export function VehicleGallery({ vehicleId, brand, model, photoUrls }: VehicleGalleryProps) {
-  const defaultImages = [
-    `/images/vehicles/${vehicleId}/cover.jpg`,
-    `/images/vehicles/${vehicleId}/photo-2.jpg`,
-    `/images/vehicles/${vehicleId}/photo-3.jpg`,
-  ];
+export function VehicleGallery({
+  photos = [],
+  brand,
+  model,
+  year,
+  carType,
+  keylessSupported,
+}: VehicleGalleryProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const photoList = photoUrls && photoUrls.length > 0 ? photoUrls : defaultImages;
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [failedImgs, setFailedImgs] = useState<Record<number, boolean>>({});
-
-  const handleImgError = (idx: number) => {
-    setFailedImgs((prev) => ({ ...prev, [idx]: true }));
+  const carTypeLabels: Record<string, string> = {
+    SUV: 'SUV Gầm cao',
+    SEDAN: 'Sedan sang trọng',
+    MPV: 'MPV 7 chỗ gia đình',
+    CROSSOVER: 'Crossover đa dụng',
+    HATCHBACK: 'Hatchback đô thị',
   };
 
+  const hasPhotos = photos && photos.length > 0;
+  const currentPhoto = hasPhotos ? photos[activeIndex] : null;
+  const [photoError, setPhotoError] = useState(false);
+
   return (
-    <div className="vehicle-gallery space-y-3" data-testid="vehicle-gallery">
-      {/* Ảnh chính lớn */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-slate-100 shadow-sm border border-slate-200">
-        <img
-          src={failedImgs[activeIdx] ? '/images/vehicles/default-car.jpg' : photoList[activeIdx]}
-          alt={`${brand} ${model} - góc chụp ${activeIdx + 1}`}
-          className="h-full w-full object-cover transition-all duration-300"
-          onError={() => handleImgError(activeIdx)}
-          loading="eager"
-        />
-        <div className="absolute bottom-3 right-3 rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white backdrop-blur">
-          {activeIdx + 1} / {photoList.length}
+    <div className="flex flex-col gap-3">
+      {/* Main Large Hero Image */}
+      <div className="relative h-64 sm:h-80 md:h-[420px] w-full overflow-hidden rounded-2xl bg-slate-100">
+        {currentPhoto && !photoError ? (
+          <img
+            src={currentPhoto}
+            alt={`${brand} ${model} - Ảnh ${activeIndex + 1}`}
+            className="h-full w-full object-cover transition-colors duration-200 hover:scale-[1.02]"
+            id="main-vehicle-photo"
+            onError={() => setPhotoError(true)}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center text-slate-400">
+            <svg
+              className="h-28 w-28 opacity-40 mb-3"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.2}
+                d="M8 17a2 2 0 100 4 2 2 0 000-4zm8 0a2 2 0 100 4 2 2 0 000-4m-9-7h10l1.5 5H4.5L6 10zm-1.5 5h13m-13 0l-1.5 3h16l-1.5-3"
+              />
+            </svg>
+            <p className="text-sm font-medium text-slate-300">
+              {brand} {model} ({year})
+            </p>
+            <p className="text-sm text-slate-500 mt-1">Hình ảnh thực tế chuẩn bị cập nhật</p>
+          </div>
+        )}
+
+        {/* Top Badges Overlay */}
+        <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+          <span className="inline-flex items-center rounded-full bg-slate-900/85 px-3 py-1 text-sm font-semibold text-white">
+            {carTypeLabels[carType] || carType}
+          </span>
+          {keylessSupported && (
+            <span
+              id="gallery-keyless-badge"
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1 text-sm font-semibold text-white"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.5}
+                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
+                />
+              </svg>
+              Tự mở khóa Keyless
+            </span>
+          )}
         </div>
+
+        {/* Photo Counter */}
+        {hasPhotos && (
+          <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 text-sm font-semibold text-white">
+            {activeIndex + 1} / {photos.length}
+          </div>
+        )}
       </div>
 
-      {/* Danh sách thumbnails thu nhỏ */}
-      {photoList.length > 1 && (
-        <div
-          className="flex gap-2 overflow-x-auto pb-1"
-          role="tablist"
-          aria-label="Thư viện ảnh xe"
-        >
-          {photoList.map((url, idx) => {
-            const isSelected = activeIdx === idx;
-            return (
-              <button
-                key={idx}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-label={`Xem ảnh ${idx + 1}`}
-                onClick={() => setActiveIdx(idx)}
-                className={`relative h-20 w-28 flex-shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
-                  isSelected
-                    ? 'border-blue-600 ring-2 ring-blue-600/30 shadow-sm'
-                    : 'border-transparent opacity-70 hover:opacity-100'
-                }`}
-              >
-                <img
-                  src={failedImgs[idx] ? '/images/vehicles/default-car.jpg' : url}
-                  alt={`Thumbnail ${idx + 1}`}
-                  className="h-full w-full object-cover"
-                  onError={() => handleImgError(idx)}
-                  loading="lazy"
-                />
-              </button>
-            );
-          })}
+      {/* Thumbnails Row */}
+      {hasPhotos && photos.length > 1 && (
+        <div className="flex gap-2.5 overflow-x-auto pb-1" id="vehicle-thumbnails">
+          {photos.map((url, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => {
+                setActiveIndex(idx);
+                setPhotoError(false);
+              }}
+              aria-label={`Xem ảnh ${idx + 1} của ${brand} ${model}`}
+              aria-pressed={activeIndex === idx}
+              className={`relative h-20 w-28 flex-shrink-0 overflow-hidden rounded-lg border-2 transition-colors cursor-pointer ${
+                activeIndex === idx
+                  ? 'border-brand-600 ring-2 ring-brand-500/30 scale-95'
+                  : 'border-slate-200 opacity-70 hover:opacity-100 hover:border-slate-400'
+              }`}
+            >
+              <img src={url} alt={`Thumbnail ${idx + 1}`} className="h-full w-full object-cover" />
+            </button>
+          ))}
         </div>
       )}
     </div>

@@ -1,337 +1,543 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Icon } from '../../components/Icon';
+import React, { Suspense, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import {
-  createBookingApi,
   fetchVehicleDetailApi,
-  fetchDriverLicense,
-  fetchCsrfToken,
-  type VehicleDetail,
-  type DriverLicense,
+  calculateQuoteApi,
+  createBookingApi,
+  cancelBookingApi,
+  createPaymentIntentApi,
 } from '../../lib/api';
+import type { VehicleDetail, Quote, Payment } from '../../lib/api';
+import { PaymentModal } from '../../components/PaymentModal';
+import { AuthModal } from '../../components/AuthModal';
+import { kycContinuation } from '../../lib/rental-continuation';
 
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, csrfToken } = useAuth();
+  const { user, csrfToken, isLoading: isAuthLoading } = useAuth();
 
-  const vehicleId = searchParams.get('vehicleId') || '';
-  const startAt = searchParams.get('startAt') || '';
-  const endAt = searchParams.get('endAt') || '';
+  const vehicleId = searchParams.get('vehicleId');
+  const startAt = searchParams.get('startAt');
+  const endAt = searchParams.get('endAt');
   const insurancePackage =
-    (searchParams.get('insurancePackage') as 'BASIC' | 'STANDARD' | 'PREMIUM') || 'BASIC';
-  const voucherCode = searchParams.get('voucherCode') || undefined;
-  const expectedTotalVnd = Number(searchParams.get('expectedTotalVnd') || 0);
-  const pricingVersion = searchParams.get('pricingVersion') || 'daily-v1';
+    (searchParams.get('insurance') as 'BASIC' | 'STANDARD' | 'PREMIUM') || 'BASIC';
 
   const [vehicle, setVehicle] = useState<VehicleDetail | null>(null);
-  const [license, setLicense] = useState<DriverLicense | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [note, setNote] = useState('');
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!vehicleId) {
-      setLoading(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentIntent, setPaymentIntent] = useState<Payment | null>(null);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+
+  const formatVnd = (val?: number) => {
+    if (val === undefined || val === null) return '0 ₫';
+    return `${new Intl.NumberFormat('vi-VN').format(val)} ₫`;
+  };
+
+  const formatDate = (isoStr?: string) => {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    return d.toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  };
+
+  const loadData = useCallback(async () => {
+    if (!vehicleId || !startAt || !endAt) {
+      setError('Thiếu thông số đặt xe. Vui lòng quay lại chọn thời gian.');
+      setIsLoading(false);
       return;
     }
 
-    Promise.all([
-      fetchVehicleDetailApi(vehicleId).catch(() => null),
-      fetchDriverLicense().catch(() => null),
-    ])
-      .then(([vData, licData]) => {
-        if (vData) setVehicle(vData);
-        if (licData) setLicense(licData);
-      })
-      .finally(() => setLoading(false));
-  }, [vehicleId]);
-
-  const handleBookingSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!agreeTerms) {
-      setErrorMsg('Vui lòng đồng ý với điều khoản thuê xe và quy định hủy chuyến trước khi đặt.');
-      return;
-    }
-
-    if (!user) {
-      setErrorMsg('Vui lòng đăng nhập để tiến hành đặt xe.');
-      return;
-    }
-
-    if (!license || license.status !== 'VERIFIED') {
-      setErrorMsg(
-        'Tài khoản của bạn chưa được duyệt Giấy phép lái xe (KYC). Vui lòng xác thực GPLX trước!',
-      );
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorMsg(null);
+    setIsLoading(true);
+    setError(null);
 
     try {
-      const token = csrfToken || (await fetchCsrfToken().catch(() => ''));
-      // Sinh Idempotency Key duy nhất cho request đặt xe để ngăn duplicate booking
-      const idempotencyKey =
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `book-${Date.now()}`;
-
-      const res = await createBookingApi(
-        {
+      const [vData, qData] = await Promise.all([
+        fetchVehicleDetailApi(vehicleId),
+        calculateQuoteApi({
           vehicleId,
-          startAt: new Date(startAt).toISOString(),
-          endAt: new Date(endAt).toISOString(),
-          expectedTotalVnd,
-          pricingVersion,
+          startAt,
+          endAt,
           insurancePackage,
-          voucherCode,
-        },
-        idempotencyKey,
-        token,
-      );
+        }),
+      ]);
 
-      // Chuyển hướng đến trang chi tiết chuyến đi vừa tạo thành công
-      router.push(`/trips/${res.id}?booked=success`);
+      setVehicle(vData);
+      setQuote(qData);
     } catch (err: any) {
-      // Scenario: Lỗi tạo booking - hiển thị lỗi rõ ràng, không giả định đã đặt thành công
-      setErrorMsg(
-        err?.message ||
-          'Không thể tạo đơn đặt xe do xung đột lịch hoặc lỗi hệ thống. Vui lòng thử lại!',
-      );
-      setSubmitting(false);
+      setError(err.message || 'Không thể tải thông tin đặt xe. Vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [vehicleId, startAt, endAt, insurancePackage]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleConfirmBooking = async () => {
+    if (user && vehicle?.owner.id === user.id) {
+      setError('Bạn không thể thuê xe của chính mình.');
+      return;
+    }
+    if (!user) {
+      setError('Vui lòng đăng nhập trước khi tiến hành đặt xe.');
+      return;
+    }
+
+    if (user.kycStatus !== 'VERIFIED') {
+      router.push(kycContinuation(`/checkout?${searchParams.toString()}`));
+      return;
+    }
+
+    if (!vehicle || !quote || !startAt || !endAt || !csrfToken) {
+      setError('Dữ liệu chuyến đi chưa hoàn tất.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const idempotencyKey = crypto.randomUUID();
+
+      // 1. Create booking
+      const newBooking = createdBookingId
+        ? { id: createdBookingId }
+        : await createBookingApi(
+            {
+              vehicleId: vehicle.id,
+              startAt,
+              endAt,
+              insurancePackage,
+              expectedTotalVnd: quote.totalVnd,
+              pricingVersion: 'daily-v1',
+            },
+            idempotencyKey,
+            csrfToken,
+          );
+
+      setCreatedBookingId(newBooking.id);
+
+      // 2. Create Payment Intent for FULL_PAYMENT (toàn bộ tiền chuyến đi bao gồm cọc)
+      try {
+        const intent = await createPaymentIntentApi(
+          {
+            bookingId: newBooking.id,
+            paymentType: 'FULL_PAYMENT',
+          },
+          csrfToken,
+        );
+        setPaymentIntent(intent);
+        setIsPaymentModalOpen(true);
+      } catch (payErr: any) {
+        setError(
+          payErr.message ||
+            'Không thể mở thanh toán. Vui lòng thử lại; yêu cầu chưa được gửi tới chủ xe.',
+        );
+      }
+    } catch (err: any) {
+      setError(err.message || 'Không thể tạo đơn đặt xe. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  if (loading) {
+  const handlePaymentSuccess = (_payment: Payment) => {
+    setIsPaymentModalOpen(false);
+    if (createdBookingId) {
+      router.push(`/bookings/${createdBookingId}?paid=true`);
+    } else {
+      router.push('/bookings');
+    }
+  };
+
+  const handlePaymentModalClose = async () => {
+    if (!createdBookingId || !csrfToken) {
+      throw new Error('Không thể xác nhận hủy. Vui lòng tải lại trạng thái chuyến đi.');
+    }
+    await cancelBookingApi(
+      createdBookingId,
+      'Khách thuê đã đóng cổng thanh toán trước khi hoàn tất',
+      csrfToken,
+    );
+    setIsPaymentModalOpen(false);
+    setCreatedBookingId(null);
+    setPaymentIntent(null);
+    setError('Đã hủy yêu cầu đặt xe và đóng cổng thanh toán.');
+  };
+
+  const handlePaymentFailed = (_payment: Payment) => {
+    setIsPaymentModalOpen(false);
+    setCreatedBookingId(null);
+    setPaymentIntent(null);
+    setError(
+      'Giao dịch thanh toán đã bị hủy hoặc thất bại. Yêu cầu đặt xe đã được hủy và không gửi tới chủ xe.',
+    );
+  };
+
+  if (isAuthLoading || isLoading) {
     return (
-      <main className="site-container py-8 max-w-4xl mx-auto">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-slate-200 rounded w-1/4"></div>
-          <div className="h-4 bg-slate-200 rounded w-1/2"></div>
-          <div className="h-64 bg-slate-100 rounded-2xl"></div>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-12">
+        <div className="flex flex-col items-center justify-center p-12 text-slate-500">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
+          <p className="mt-4 text-sm font-semibold">Đang tổng hợp thông tin chuyến đi...</p>
         </div>
       </main>
     );
   }
 
-  if (!vehicleId || !vehicle) {
+  if (!vehicle || !quote) {
     return (
-      <main className="site-container py-12 text-center max-w-xl mx-auto">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <span className="text-4xl">🚗</span>
-          <h1 className="text-xl font-bold text-slate-900 mt-3">
-            Thông tin chuyến đi không hợp lệ
-          </h1>
-          <p className="text-sm text-slate-500 mt-2">
-            Vui lòng chọn xe và tính toán thời gian thuê từ trang chi tiết xe trước khi thanh toán.
-          </p>
-          <Link
-            href="/vehicles"
-            className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
-          >
-            ← Tìm kiếm xe ngay
-          </Link>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-12 text-center">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-rose-800">
+          <div className="text-3xl mb-2">
+            <Icon name="alert" />
+          </div>
+          <h2 className="text-lg font-semibold">Không thể tiếp tục thanh toán</h2>
+          <p className="mt-2 text-sm text-rose-700">{error || 'Xe không khả dụng.'}</p>
+          <div className="mt-6 flex justify-center gap-3">
+            {vehicleId && startAt && endAt && (
+              <button type="button" className="button button-primary" onClick={loadData}>
+                Thử lại
+              </button>
+            )}
+            <Link
+              href={vehicleId ? `/vehicles/${vehicleId}` : '/'}
+              className="rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 hover:bg-slate-50"
+            >
+              ← Quay lại trang xe
+            </Link>
+          </div>
         </div>
       </main>
     );
   }
-
-  const isKycVerified = license && license.status === 'VERIFIED';
 
   return (
-    <main className="site-container py-8 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <Link href={`/vehicles/${vehicleId}`} className="text-xs text-blue-600 hover:underline">
-          ← Quay lại trang chi tiết xe
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-900 mt-2">Xác nhận đặt xe & Thanh toán</h1>
-        <p className="text-sm text-slate-500">
-          Kiểm tra thông tin chi tiết lịch trình thuê và phương thức thanh toán.
-        </p>
-      </div>
-
-      {/* Cảnh báo KYC nếu chưa được xác thực */}
-      {!isKycVerified && (
-        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 flex items-start justify-between">
-          <div>
-            <h2 className="font-semibold text-sm">Cần xác thực Giấy phép lái xe (KYC)</h2>
-            <p className="text-xs text-amber-700 mt-1">
-              Bạn cần có bằng lái xe được hệ thống phê duyệt hợp lệ trước khi hoàn tất đặt xe.
-            </p>
-          </div>
-          <Link
-            href={`/kyc?returnTo=${encodeURIComponent(
-              `/checkout?vehicleId=${vehicleId}&startAt=${startAt}&endAt=${endAt}&insurancePackage=${insurancePackage}${voucherCode ? `&voucherCode=${voucherCode}` : ''}&expectedTotalVnd=${expectedTotalVnd}&pricingVersion=${pricingVersion}`,
-            )}`}
-            className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-          >
-            Xác minh ngay →
-          </Link>
-        </div>
-      )}
-
-      {errorMsg && (
-        <div
-          id="checkout-error-alert"
-          role="alert"
-          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 flex items-start gap-3"
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8 md:py-12">
+        <Link
+          className="inline-flex min-h-11 items-center text-sm text-brand-700 mb-3"
+          href={`/vehicles/${vehicle.id}`}
         >
-          <span className="text-lg">⚠️</span>
-          <div>
-            <h2 className="font-bold text-sm">Đặt xe không thành công</h2>
-            <p className="text-xs text-rose-700 mt-1">{errorMsg}</p>
-          </div>
-        </div>
-      )}
+          ← Quay lại chọn thời gian thuê
+        </Link>
+        <h1 className="text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight mb-8">
+          Xác nhận thông tin & Ký quỹ đặt xe
+        </h1>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Cột trái: Thông tin xe & Lịch trình */}
-        <div className="md:col-span-2 space-y-6">
-          {/* Card xe */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 mb-3">Thông tin phương tiện</h2>
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-24 rounded-xl bg-slate-100 flex items-center justify-center text-3xl shrink-0">
-                🚗
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  {vehicle.brand} {vehicle.model} ({vehicle.year})
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Số chỗ: {vehicle.seats} • Hộp số:{' '}
-                  {vehicle.transmission === 'AUTO' ? 'Tự động' : 'Số sàn'}
-                </p>
-                <p className="text-xs text-slate-600 mt-1 font-medium">
-                  📍 Khu vực: {vehicle.city}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Card lịch trình */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 mb-3">Thời gian thuê xe</h2>
-            <div className="grid grid-cols-2 gap-4 border border-slate-100 rounded-xl p-3.5 bg-slate-50">
-              <div>
-                <span className="block text-[11px] font-semibold uppercase text-slate-500">
-                  Nhận xe
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {startAt ? new Date(startAt).toLocaleString('vi-VN') : '---'}
-                </span>
-              </div>
-              <div>
-                <span className="block text-[11px] font-semibold uppercase text-slate-500">
-                  Trả xe
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {endAt ? new Date(endAt).toLocaleString('vi-VN') : '---'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Sandbox Payment Simulator Notice */}
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-lg">💳</span>
-              <h2 className="text-base font-bold text-blue-900">
-                Thanh toán mô phỏng (Payment Sandbox)
-              </h2>
-            </div>
-            <p className="text-xs text-blue-800 leading-relaxed">
-              Hệ thống sử dụng cổng thanh toán Sandbox phục vụ đồ án kiểm thử. Không thực hiện trừ
-              tiền thật từ tài khoản ngân hàng của bạn. Khoản tiền cọc sẽ được hoàn lại tự động sau
-              khi kết thúc chuyến đi và hoàn tất kiểm tra xe.
-            </p>
-          </div>
-
-          {/* Ghi chú cho chủ xe */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <label className="block text-sm font-bold text-slate-900 mb-2">
-              Ghi chú gửi chủ xe (Tùy chọn)
-            </label>
-            <textarea
-              rows={3}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="VD: Tôi có mang theo hành lý nhỏ, dự kiến đến điểm nhận xe đúng giờ..."
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Cột phải: Báo giá & Nút đặt xe */}
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 mb-4">Chi tiết thanh toán</h2>
-
-            <div className="space-y-3 text-sm text-slate-600 pb-4 border-b border-slate-100">
-              <div className="flex justify-between">
-                <span>Gói bảo hiểm:</span>
-                <span className="font-semibold text-slate-800">{insurancePackage}</span>
-              </div>
-              {voucherCode && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Mã voucher:</span>
-                  <span className="font-semibold">{voucherCode}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Column: Trip Details & Policies */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Vehicle Summary Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-6 flex flex-col sm:flex-row gap-5 items-center">
+              {vehicle.photoUrls && vehicle.photoUrls.length > 0 ? (
+                <img
+                  src={vehicle.photoUrls[0]}
+                  alt={`${vehicle.brand} ${vehicle.model}`}
+                  className="w-full sm:w-44 h-32 rounded-2xl object-cover bg-slate-100"
+                />
+              ) : (
+                <div className="w-full sm:w-44 h-32 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 text-sm">
+                  Không có ảnh
                 </div>
               )}
-              <div className="flex justify-between">
-                <span>Hình thức:</span>
-                <span className="text-xs font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
-                  Mô phỏng Sandbox
+
+              <div className="flex-1 w-full">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md bg-brand-50 px-2 py-0.5 text-sm font-semibold text-brand-700 uppercase">
+                    {vehicle.carType}
+                  </span>
+                  {vehicle.keylessSupported && (
+                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-sm font-semibold text-emerald-700">
+                      <Icon name="key" /> Khóa ảo Keyless
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-lg font-semibold text-slate-900 mt-1">
+                  {vehicle.brand} {vehicle.model} ({vehicle.year})
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  Chủ xe:{' '}
+                  <span className="font-semibold text-slate-700">{vehicle.owner?.name}</span>
+                </p>
+                <div className="mt-3 flex items-center gap-3 text-sm text-slate-600 font-medium">
+                  <span>
+                    <Icon name="settings" />{' '}
+                    {vehicle.transmission === 'AUTO' ? 'Tự động' : 'Số sàn'}
+                  </span>
+                  <span>•</span>
+                  <span>
+                    <Icon name="seats" /> {vehicle.seats} chỗ ngồi
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Rental Duration Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-6">
+              <h3 className="text-sm font-semibold text-slate-900 mb-4 text-sm text-slate-400">
+                Lịch trình nhận & trả xe
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
+                  <span className="text-sm font-semibold uppercase text-brand-600">
+                    Thời gian nhận xe
+                  </span>
+                  <p id="checkout-start-at" className="font-semibold text-slate-900 text-sm mt-1">
+                    {formatDate(startAt || undefined)}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
+                  <span className="text-sm font-semibold uppercase text-slate-500">
+                    Thời gian trả xe
+                  </span>
+                  <p id="checkout-end-at" className="font-semibold text-slate-900 text-sm mt-1">
+                    {formatDate(endAt || undefined)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-2xl bg-brand-50/50 p-3.5 border border-brand-100 text-sm text-brand-900 flex items-start gap-2.5">
+                <span className="text-base">
+                  <Icon name="pin" />
+                </span>
+                <div>
+                  <p className="font-semibold">Khu vực nhận xe: {vehicle.city}</p>
+                  <p className="text-sm text-brand-700/80 mt-0.5">
+                    Địa chỉ số nhà và biển số xe sẽ tự động hiển thị ngay sau khi chủ xe bấm duyệt
+                    đơn.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Insurance Package Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-6">
+              <h3 className="text-sm font-semibold text-slate-900 mb-3 text-sm text-slate-400">
+                Gói bảo hiểm đã chọn
+              </h3>
+              <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4 border border-slate-100">
+                <div>
+                  <span className="font-semibold text-slate-900 text-sm">
+                    Gói{' '}
+                    {insurancePackage === 'BASIC'
+                      ? 'Cơ bản (BASIC)'
+                      : insurancePackage === 'STANDARD'
+                        ? 'Tiêu chuẩn (STANDARD)'
+                        : 'Toàn diện (PREMIUM)'}
+                  </span>
+                  <p className="text-sm text-slate-500 mt-0.5">
+                    {insurancePackage === 'BASIC'
+                      ? 'Bảo hiểm trách nhiệm dân sự bắt buộc tiêu chuẩn'
+                      : insurancePackage === 'STANDARD'
+                        ? 'Giảm 50% mức khấu trừ rủi ro va chạm thân vỏ'
+                        : 'Bảo vệ toàn diện, miễn thường rủi ro va quẹt & thủy kích'}
+                  </p>
+                </div>
+                <span className="text-sm font-semibold text-slate-700">
+                  {insurancePackage === 'BASIC'
+                    ? 'Đã gồm'
+                    : formatVnd(quote.breakdown.insuranceFeeVnd)}
                 </span>
               </div>
             </div>
 
-            <div className="py-4 border-b border-slate-100">
-              <div className="flex justify-between items-baseline">
-                <span className="text-sm font-semibold text-slate-900">
-                  Tổng thanh toán dự kiến:
-                </span>
-                <span className="text-xl font-bold text-blue-600">
-                  {expectedTotalVnd.toLocaleString('vi-VN')} đ
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Đã bao gồm tiền thuê xe, phí bảo hiểm và tiền đặt cọc hoàn lại.
+            {/* Escrow Deposit Policy */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-6">
+              <h3 className="text-sm font-semibold text-slate-900 mb-2 text-sm text-slate-400">
+                Chính sách cọc & Ký quỹ an toàn
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Nhằm đảm bảo an toàn cho cả hai bên, tiền cọc thế chấp (
+                {formatVnd(quote.breakdown.depositVnd)}) được phong tỏa trong tài khoản ký quỹ
+                (Escrow) của sàn Car Sharing. Tiền cọc sẽ được hoàn trả tự động về tài khoản của bạn
+                ngay sau khi hoàn tất thủ tục trả xe và đối soát không phát sinh vi phạm.
               </p>
             </div>
+          </div>
 
-            <div className="pt-4">
-              <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-600 mb-4">
-                <input
-                  id="checkout-agree-terms"
-                  type="checkbox"
-                  checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span>Tôi đồng ý với Quy chế hoạt động & Chính sách bảo hiểm của CarSharing.</span>
-              </label>
+          {/* Right Column: Pricing Breakdown & Checkout Action */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6">
+              <h3 className="text-base font-semibold text-slate-900 border-b border-slate-100 pb-4">
+                Chi tiết biểu phí thanh toán
+              </h3>
+
+              <div className="my-5 space-y-3 text-sm">
+                <div className="flex justify-between text-slate-600">
+                  <span>Đơn giá thuê ({quote.rentalDays} ngày)</span>
+                  <span className="font-semibold text-slate-800">
+                    {formatVnd(quote.breakdown.baseRentVnd)}
+                  </span>
+                </div>
+
+                {quote.breakdown.peakSurchargeVnd > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>Phụ phí cao điểm cuối tuần (+10%)</span>
+                    <span className="font-semibold text-slate-800">
+                      +{formatVnd(quote.breakdown.peakSurchargeVnd)}
+                    </span>
+                  </div>
+                )}
+
+                {quote.breakdown.insuranceFeeVnd > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>Phí bảo hiểm nâng cao</span>
+                    <span className="font-semibold text-slate-800">
+                      +{formatVnd(quote.breakdown.insuranceFeeVnd)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-slate-600 pt-2 border-t border-dashed border-slate-200">
+                  <span>Tổng phụ cước xe</span>
+                  <span className="font-semibold text-slate-800">
+                    {formatVnd(quote.breakdown.subtotalVnd)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between text-slate-600">
+                  <span>Phí dịch vụ nền tảng (10%)</span>
+                  <span className="font-semibold text-slate-800">
+                    {formatVnd(quote.breakdown.serviceFeeVnd)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between text-slate-600">
+                  <span>Tiền cọc thế chấp (hoàn lại)</span>
+                  <span id="checkout-deposit-amount" className="font-semibold text-slate-800">
+                    {formatVnd(quote.breakdown.depositVnd)}
+                  </span>
+                </div>
+
+                <div className="border-t border-slate-200 pt-4 flex items-baseline justify-between">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      Tổng thanh toán dự kiến
+                    </div>
+                    <div className="text-sm text-slate-400">Đã bao gồm tiền cọc & thuế phí</div>
+                  </div>
+                  <div id="checkout-total-price" className="text-2xl font-semibold text-brand-600">
+                    {formatVnd(quote.totalVnd)}
+                  </div>
+                </div>
+              </div>
+
+              {error && (
+                <div
+                  id="checkout-error-alert"
+                  role="alert"
+                  className="mb-4 rounded-lg bg-rose-50 border border-rose-200 p-3.5 text-sm text-rose-700 font-medium space-y-2"
+                >
+                  <p>{error}</p>
+                  {vehicleId && (
+                    <div className="pt-1">
+                      <Link
+                        href={`/vehicles/${vehicleId}`}
+                        className="text-xs text-brand-700 underline hover:text-brand-800 font-semibold inline-flex items-center gap-1"
+                      >
+                        ← Quay lại trang chi tiết xe
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!quote.available && (
+                <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+                  {quote.unavailableReason ||
+                    'Xe không còn trống trong thời gian đã chọn. Quay lại trang xe để chọn thời gian khác.'}
+                </p>
+              )}
+              {!user ? (
+                <div className="mb-4 rounded-lg bg-brand-50 p-4">
+                  <p className="text-sm text-brand-900">Đăng nhập để xác nhận chuyến đi này.</p>
+                  <button
+                    type="button"
+                    onClick={() => setAuthOpen(true)}
+                    className="button button-primary mt-3"
+                  >
+                    Đăng nhập để tiếp tục
+                  </button>
+                </div>
+              ) : user.kycStatus !== 'VERIFIED' ? (
+                <div className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+                  <p>Bạn cần xác thực bằng lái trước khi đặt xe.</p>
+                  <Link
+                    href={kycContinuation(`/checkout?${searchParams.toString()}`)}
+                    className="button button-secondary mt-3"
+                  >
+                    Xác thực bằng lái
+                  </Link>
+                </div>
+              ) : null}
 
               <button
-                id="checkout-submit-btn"
+                id="confirm-booking-btn"
                 type="button"
-                onClick={handleBookingSubmit}
-                disabled={submitting || !isKycVerified || !agreeTerms}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-700 transition-colors disabled:bg-slate-300 disabled:cursor-not-allowed"
+                disabled={
+                  isSubmitting ||
+                  !user ||
+                  user.id === vehicle.owner.id ||
+                  user.kycStatus !== 'VERIFIED' ||
+                  !quote.available
+                }
+                aria-busy={isSubmitting}
+                onClick={handleConfirmBooking}
+                className="w-full rounded-2xl bg-brand-600 py-4 text-sm font-semibold text-white active:scale-98 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                {submitting ? 'Đang xử lý đặt xe...' : 'Xác nhận đặt xe ngay'}
+                {isSubmitting ? (
+                  <span>Đang khởi tạo chuyến đi...</span>
+                ) : (
+                  <>
+                    <span>
+                      {user?.id === vehicle.owner.id
+                        ? 'Bạn không thể thuê xe của chính mình'
+                        : 'Xác nhận & Thanh toán'}
+                    </span>
+                    <span>→</span>
+                  </>
+                )}
               </button>
+
+              <p className="mt-3 text-center text-sm text-slate-400 leading-normal">
+                Bằng việc bấm xác nhận, bạn đồng ý với Điều khoản dịch vụ và Chính sách ký quỹ của
+                Car Sharing.
+              </p>
             </div>
           </div>
         </div>
-      </div>
-    </main>
+
+        {/* Payment Gateway Sandbox Modal */}
+        <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+        <PaymentModal
+          isOpen={isPaymentModalOpen}
+          onClose={handlePaymentModalClose}
+          payment={paymentIntent}
+          onPaymentSuccess={handlePaymentSuccess}
+          onPaymentFailed={handlePaymentFailed}
+        />
+      </main>
+    </div>
   );
 }
 
@@ -339,11 +545,12 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <main className="site-container py-8 max-w-4xl mx-auto">
-          <div className="animate-pulse space-y-4">
-            <div className="h-6 bg-slate-200 rounded w-1/4"></div>
-            <div className="h-64 bg-slate-100 rounded-2xl"></div>
-          </div>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-5xl px-4 py-12 text-center text-slate-500 text-sm"
+        >
+          Đang tải trang đặt xe...
         </main>
       }
     >

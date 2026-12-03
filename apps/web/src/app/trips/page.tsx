@@ -80,7 +80,7 @@ export default function TripsPage() {
           </p>
         </div>
         <Link
-          href="/vehicles"
+          href="/"
           className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
         >
           + Đặt thêm xe mới
@@ -130,7 +130,7 @@ export default function TripsPage() {
               : `Không tìm thấy chuyến đi nào ở trạng thái đã chọn.`}
           </p>
           <Link
-            href="/vehicles"
+            href="/"
             className="mt-5 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
           >
             Khám phá xe ngay →
@@ -180,12 +180,22 @@ export default function TripsPage() {
                     đ
                   </span>
                 </div>
-                <Link
-                  href={`/trips/${b.id}`}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
-                >
-                  Chi tiết →
-                </Link>
+                <div className="flex items-center gap-2">
+                  {(b.status === 'APPROVED' || b.status === 'IN_PROGRESS') && (
+                    <Link
+                      href={`/trips/${b.id}/keyless`}
+                      className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm"
+                    >
+                      📱 Keyless
+                    </Link>
+                  )}
+                  <Link
+                    href={`/trips/${b.id}`}
+                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                  >
+                    Chi tiết →
+                  </Link>
+                </div>
               </div>
             </div>
           ))}

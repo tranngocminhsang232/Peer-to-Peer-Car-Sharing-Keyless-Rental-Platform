@@ -2,20 +2,27 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { fetchPricingPreviewApi, type Quote } from '../lib/api';
+import { fetchPricingPreviewApi, type Quote, type VehicleDetail } from '../lib/api';
+import { CheckoutModal } from './CheckoutModal';
+import { useAuth } from '../lib/auth-context';
 
 interface PricingQuoteWidgetProps {
   vehicleId: string;
   pricePerDayVnd: number;
   keylessSupported: boolean;
+  vehicle?: VehicleDetail | null;
 }
 
 export function PricingQuoteWidget({
   vehicleId,
   pricePerDayVnd,
   keylessSupported,
+  vehicle,
 }: PricingQuoteWidgetProps) {
   const router = useRouter();
+  const { user } = useAuth();
+  const isOwnVehicle = Boolean(user && user.id === vehicle?.owner.id);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -27,8 +34,6 @@ export function PricingQuoteWidget({
   const [startAt, setStartAt] = useState(formatDate(tomorrow));
   const [endAt, setEndAt] = useState(formatDate(nextTwoDays));
   const [insurance, setInsurance] = useState<'BASIC' | 'STANDARD' | 'PREMIUM'>('BASIC');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,7 +47,6 @@ export function PricingQuoteWidget({
     startDate: string,
     endDate: string,
     ins: 'BASIC' | 'STANDARD' | 'PREMIUM',
-    voucher?: string,
   ) => {
     if (!startDate || !endDate) return;
 
@@ -63,7 +67,6 @@ export function PricingQuoteWidget({
         sDate.toISOString(),
         eDate.toISOString(),
         ins,
-        voucher || undefined,
       );
       setQuote(result);
       setErrorMsg(null);
@@ -79,31 +82,33 @@ export function PricingQuoteWidget({
 
   useEffect(() => {
     if (startAt && endAt) {
-      calculateQuote(startAt, endAt, insurance, appliedVoucher);
+      calculateQuote(startAt, endAt, insurance);
     }
-  }, [startAt, endAt, insurance, appliedVoucher]);
-
-  const handleApplyVoucher = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAppliedVoucher(voucherCode.trim().toUpperCase());
-  };
+  }, [startAt, endAt, insurance]);
 
   const handleProceedBooking = () => {
-    if (!quote || !startAt || !endAt) return;
-    const params = new URLSearchParams({
-      vehicleId,
-      startAt: new Date(startAt).toISOString(),
-      endAt: new Date(endAt).toISOString(),
-      insurance,
-    });
-    if (appliedVoucher) params.set('voucher', appliedVoucher);
-    router.push(`/checkout?${params.toString()}`);
+    if (isOwnVehicle) return;
+    if (!startAt || !endAt) return;
+    if (vehicle) {
+      setIsCheckoutOpen(true);
+    } else {
+      const params = new URLSearchParams({
+        vehicleId,
+        startAt: new Date(startAt).toISOString(),
+        endAt: new Date(endAt).toISOString(),
+        insurance,
+      });
+      router.push(`/checkout?${params.toString()}`);
+    }
   };
 
   const fallbackDaily = pricePerDayVnd * diffDays;
   const fallbackIns =
-    insurance === 'PREMIUM' ? 300000 * diffDays : insurance === 'STANDARD' ? 150000 * diffDays : 0;
-  const fallbackTotal = fallbackDaily + fallbackIns;
+    insurance === 'PREMIUM' ? 200000 * diffDays : insurance === 'STANDARD' ? 100000 * diffDays : 0;
+  const fallbackServiceFee = Math.round(fallbackDaily * 0.1);
+  const fallbackDeposit =
+    pricePerDayVnd > 2000000 ? 15000000 : pricePerDayVnd > 1000000 ? 10000000 : 5000000;
+  const fallbackTotal = fallbackDaily + fallbackIns + fallbackServiceFee + fallbackDeposit;
 
   return (
     <div
@@ -174,38 +179,9 @@ export function PricingQuoteWidget({
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
           >
             <option value="BASIC">Bảo hiểm cơ bản (Đã bao gồm)</option>
-            <option value="STANDARD">Bảo hiểm tiêu chuẩn (+150.000 ₫/ngày)</option>
-            <option value="PREMIUM">Bảo hiểm toàn diện (+300.000 ₫/ngày)</option>
+            <option value="STANDARD">Bảo hiểm tiêu chuẩn (+100.000 ₫/ngày)</option>
+            <option value="PREMIUM">Bảo hiểm toàn diện (+200.000 ₫/ngày)</option>
           </select>
-        </div>
-
-        <div>
-          <label htmlFor="voucher-input" className="block text-xs font-medium text-slate-700 mb-1">
-            Mã khuyến mãi
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="voucher-input"
-              type="text"
-              placeholder="VD: CHAOBANMOI"
-              value={voucherCode}
-              onChange={(e) => setVoucherCode(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm uppercase text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleApplyVoucher}
-              disabled={loading || !voucherCode.trim()}
-              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50"
-            >
-              Áp dụng
-            </button>
-          </div>
-          {appliedVoucher && (
-            <p className="mt-1 text-xs text-emerald-600 font-medium">
-              ✓ Đã áp dụng mã: {appliedVoucher}
-            </p>
-          )}
         </div>
 
         {errorMsg && (
@@ -240,16 +216,28 @@ export function PricingQuoteWidget({
                 </span>
               </div>
             )}
-            {quote && quote.breakdown.discountVnd > 0 && (
-              <div className="flex justify-between text-emerald-600 font-medium">
-                <span>Khuyến mãi giảm trừ</span>
-                <span>-{new Intl.NumberFormat('vi-VN').format(quote.breakdown.discountVnd)} ₫</span>
+            {quote && quote.breakdown.peakSurchargeVnd > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Phụ phí ngày cuối tuần</span>
+                <span>
+                  +{new Intl.NumberFormat('vi-VN').format(quote.breakdown.peakSurchargeVnd)} ₫
+                </span>
               </div>
             )}
+            <div className="flex justify-between text-slate-600">
+              <span>Phí dịch vụ nền tảng (10%)</span>
+              <span>
+                {new Intl.NumberFormat('vi-VN').format(
+                  quote ? quote.serviceFeeVnd : fallbackServiceFee,
+                )}{' '}
+                ₫
+              </span>
+            </div>
             <div className="flex justify-between text-slate-500 text-xs">
               <span>Tiền đặt cọc xe (hoàn lại sau khi trả xe)</span>
               <span>
-                {new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : 5000000)} ₫
+                {new Intl.NumberFormat('vi-VN').format(quote ? quote.depositVnd : fallbackDeposit)}{' '}
+                ₫
               </span>
             </div>
             <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900 text-base">
@@ -265,16 +253,32 @@ export function PricingQuoteWidget({
           type="button"
           id="proceed-booking-btn"
           onClick={handleProceedBooking}
-          disabled={loading || !!errorMsg || !quote}
+          disabled={isOwnVehicle || loading || !!errorMsg || !quote}
           className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-700 transition-colors disabled:bg-slate-300 disabled:cursor-not-allowed"
         >
-          {loading ? 'Đang tính giá...' : 'Tiến hành đặt xe'}
+          {isOwnVehicle
+            ? 'Bạn không thể thuê xe của chính mình'
+            : loading
+              ? 'Đang tính giá...'
+              : 'Tiến hành đặt xe'}
         </button>
 
         <p className="text-center text-[11px] text-slate-400">
           Chưa trừ tiền ngay. Bạn có thể kiểm tra thông tin ở bước tiếp theo.
         </p>
       </div>
+
+      {isCheckoutOpen && vehicle && (
+        <CheckoutModal
+          isOpen={isCheckoutOpen}
+          onClose={() => setIsCheckoutOpen(false)}
+          vehicle={vehicle}
+          startAt={startAt}
+          endAt={endAt}
+          insurancePackage={insurance}
+          expectedTotalVnd={quote ? quote.totalVnd : fallbackTotal}
+        />
+      )}
     </div>
   );
 }

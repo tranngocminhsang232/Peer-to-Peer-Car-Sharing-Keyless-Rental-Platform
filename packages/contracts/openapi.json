@@ -806,6 +806,9 @@
           "400": {
             "description": "Dữ liệu đầu vào không hợp lệ"
           },
+          "403": {
+            "description": "KYC_REQUIRED: Chủ xe chưa được xác thực KYC"
+          },
           "409": {
             "description": "Biển số xe đã được đăng ký trên hệ thống"
           }
@@ -973,7 +976,7 @@
             }
           },
           "403": {
-            "description": "Không có quyền publish xe của chủ khác"
+            "description": "Chủ xe chưa được xác thực KYC hoặc không sở hữu xe"
           },
           "404": {
             "description": "Không tìm thấy xe"
@@ -2181,6 +2184,46 @@
         },
         "summary": "Tra cứu danh sách và điểm đánh giá trung bình của xe (Công khai)",
         "tags": ["Reviews"]
+      }
+    },
+    "/api/v1/owner/vehicles/{id}/unpublish": {
+      "post": {
+        "operationId": "OwnerVehiclesController_unpublishVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Xe chuyển sang ARCHIVED và được ẩn khỏi tìm kiếm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerVehicleDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ chủ xe được tạm ngừng cho thuê"
+          },
+          "404": {
+            "description": "Không tìm thấy xe"
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
+        "summary": "Tạm ngừng nhận đặt xe mới; giữ nguyên các chuyến đã đặt",
+        "tags": ["owner-vehicles"]
       }
     }
   },
@@ -3573,6 +3616,11 @@
       "BookingResponseDto": {
         "type": "object",
         "properties": {
+          "isFullyPaid": {
+            "type": "boolean",
+            "description": "Đã thanh toán đủ tổng tiền chuyến đi; có trong API chi tiết.",
+            "example": true
+          },
           "id": {
             "type": "string",
             "example": "20000000-0000-0000-0000-000000000001"

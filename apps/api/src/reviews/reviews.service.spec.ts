@@ -1,168 +1,269 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 
-describe('ReviewsService (Unit) - M2-F07', () => {
+describe('ReviewsService (unit) - G5-03 Two-Way Reviews Engine', () => {
   let service: ReviewsService;
   let mockPrisma: any;
 
+  const ACTOR_RENTER = '00000000-0000-0000-0000-000000000003';
+  const ACTOR_OWNER = '00000000-0000-0000-0000-000000000001';
+  const THIRD_PARTY = '00000000-0000-0000-0000-000000000009';
+  const BOOKING_ID = '20000000-0000-0000-0000-000000000001';
+  const VEHICLE_ID = '10000000-0000-0000-0000-000000000001';
+
   const mockBooking = {
-    id: 'b-100',
-    renterId: 'u-renter',
-    vehicleId: 'v-100',
+    id: BOOKING_ID,
+    vehicleId: VEHICLE_ID,
+    renterId: ACTOR_RENTER,
+    ownerId: ACTOR_OWNER,
     status: 'COMPLETED',
-    vehicle: {
-      id: 'v-100',
-      ownerId: 'u-owner',
-    },
+    renter: { id: ACTOR_RENTER, name: 'Thuê 1' },
+    owner: { id: ACTOR_OWNER, name: 'Chủ 1' },
   };
 
   beforeEach(() => {
     mockPrisma = {
       booking: {
-        findUnique: async () => null,
+        findUnique: async ({ where }: any) => {
+          if (where.id === BOOKING_ID) return mockBooking;
+          return null;
+        },
+      },
+      vehicle: {
+        findUnique: async ({ where }: any) => {
+          if (where.id === VEHICLE_ID) return { id: VEHICLE_ID };
+          return null;
+        },
       },
       review: {
         findUnique: async () => null,
         findMany: async () => [],
-        create: async () => null,
+        create: async (args: any) => ({
+          id: 'rev-uuid-1',
+          ...args.data,
+          createdAt: new Date(),
+          author: { id: args.data.authorId, name: 'Test Author' },
+          targetUser: { id: args.data.targetUserId, name: 'Test Target' },
+        }),
       },
-      vehicle: {
-        findUnique: async () => null,
+      bookingEvent: {
+        create: async (args: any) => ({ id: 'evt-uuid-1', ...args.data }),
       },
+      notification: {
+        create: async (args: any) => ({ id: 'notif-uuid-1', ...args.data }),
+      },
+      $transaction: async (cb: any) => cb(mockPrisma),
     };
 
-    service = new ReviewsService(mockPrisma as any);
+    service = new ReviewsService(mockPrisma);
   });
 
-  describe('createReview validation & persistence', () => {
-    it('1. tạo review thành công khi booking COMPLETED và user là renter', async () => {
-      mockPrisma.booking.findUnique = async () => mockBooking;
-      mockPrisma.review.findUnique = async () => null;
-      mockPrisma.review.create = async ({ data }: any) => ({
-        id: 'rev-001',
-        bookingId: data.bookingId,
-        authorId: data.authorId,
-        targetUserId: data.targetUserId,
-        score: data.score,
-        comment: data.comment,
-        createdAt: new Date(),
-        author: { name: 'Nguyen Van Renter' },
-      });
-
-      const result = await service.createReview('u-renter', {
-        bookingId: 'b-100',
-        score: 5,
-        comment: 'Xe chay rat tot va tiet kiem!',
-      });
-
-      assert.equal(result.id, 'rev-001');
-      assert.equal(result.score, 5);
-      assert.equal(result.targetUserId, 'u-owner');
-      assert.equal(result.authorName, 'Nguyen Van Renter');
-    });
-
-    it('2. từ chối khi booking chưa COMPLETED (Scenario: Đánh giá sớm)', async () => {
-      mockPrisma.booking.findUnique = async () => ({
-        ...mockBooking,
-        status: 'ACTIVE',
-      });
-
-      await assert.rejects(
-        async () => {
-          await service.createReview('u-renter', {
-            bookingId: 'b-100',
-            score: 5,
-            comment: 'Danh gia som khi chua tra xe',
-          });
-        },
-        (err: any) => err instanceof BadRequestException,
-      );
-    });
-
-    it('3. từ chối khi user không phải người tham gia chuyến (Scenario: Stranger review)', async () => {
-      mockPrisma.booking.findUnique = async () => mockBooking;
-
-      await assert.rejects(
-        async () => {
-          await service.createReview('u-stranger', {
-            bookingId: 'b-100',
-            score: 5,
-            comment: 'Nguoi la khong the review',
-          });
-        },
-        (err: any) => err instanceof ForbiddenException,
-      );
-    });
-
-    it('4. từ chối khi review bị trùng lặp (Scenario: Đánh giá trùng)', async () => {
-      mockPrisma.booking.findUnique = async () => mockBooking;
-      mockPrisma.review.findUnique = async () => ({ id: 'existing-rev' });
-
-      await assert.rejects(
-        async () => {
-          await service.createReview('u-renter', {
-            bookingId: 'b-100',
-            score: 4,
-            comment: 'Danh gia trung lap',
-          });
-        },
-        (err: any) => err instanceof ConflictException,
-      );
-    });
-
-    it('5. báo lỗi 404 khi booking không tồn tại', async () => {
+  describe('createReview', () => {
+    it('rejects 404 if booking not found', async () => {
       mockPrisma.booking.findUnique = async () => null;
 
       await assert.rejects(
-        async () => {
-          await service.createReview('u-renter', {
-            bookingId: 'invalid-id',
+        () =>
+          service.createReview('non-existent', ACTOR_RENTER, {
             score: 5,
-            comment: 'Not found test',
-          });
-        },
-        (err: any) => err instanceof NotFoundException,
+            comment: 'Tuyệt vời',
+          }),
+        (err: any) =>
+          err instanceof NotFoundException && (err.getResponse() as any)?.code === 'NOT_FOUND',
       );
+    });
+
+    it('rejects 403 if unrelated user tries to write a review', async () => {
+      await assert.rejects(
+        () =>
+          service.createReview(BOOKING_ID, THIRD_PARTY, {
+            score: 5,
+            comment: 'Tuyệt vời',
+          }),
+        (err: any) =>
+          err instanceof ForbiddenException && (err.getResponse() as any)?.code === 'FORBIDDEN',
+      );
+    });
+
+    it('rejects 409 if booking is not COMPLETED', async () => {
+      mockPrisma.booking.findUnique = async () => ({
+        ...mockBooking,
+        status: 'IN_PROGRESS',
+      });
+
+      await assert.rejects(
+        () =>
+          service.createReview(BOOKING_ID, ACTOR_RENTER, {
+            score: 5,
+            comment: 'Tuyệt vời',
+          }),
+        (err: any) =>
+          err instanceof ConflictException &&
+          (err.getResponse() as any)?.code === 'INVALID_BOOKING_STATUS',
+      );
+    });
+
+    it('rejects 409 ALREADY_REVIEWED if author has already reviewed this booking', async () => {
+      mockPrisma.review.findUnique = async () => ({
+        id: 'existing-rev',
+        bookingId: BOOKING_ID,
+        authorId: ACTOR_RENTER,
+      });
+
+      await assert.rejects(
+        () =>
+          service.createReview(BOOKING_ID, ACTOR_RENTER, {
+            score: 5,
+            comment: 'Tuyệt vời',
+          }),
+        (err: any) =>
+          err instanceof ConflictException &&
+          (err.getResponse() as any)?.code === 'ALREADY_REVIEWED',
+      );
+    });
+
+    it('renter writes review for owner, automatically targeting owner, emitting event and notification', async () => {
+      let createdReview: any = null;
+      let createdEvent: any = null;
+      let createdNotif: any = null;
+
+      mockPrisma.review.create = async (args: any) => {
+        createdReview = args.data;
+        return {
+          id: 'rev-renter-1',
+          ...args.data,
+          createdAt: new Date(),
+          author: mockBooking.renter,
+          targetUser: mockBooking.owner,
+        };
+      };
+
+      mockPrisma.bookingEvent.create = async (args: any) => {
+        createdEvent = args.data;
+        return { id: 'evt-1', ...args.data };
+      };
+
+      mockPrisma.notification.create = async (args: any) => {
+        createdNotif = args.data;
+        return { id: 'notif-1', ...args.data };
+      };
+
+      const res = await service.createReview(BOOKING_ID, ACTOR_RENTER, {
+        score: 5,
+        comment: 'Xe chạy rất đầm và êm ái, chủ xe thân thiện!',
+      });
+
+      assert.equal(res.bookingId, BOOKING_ID);
+      assert.equal(res.score, 5);
+      assert.equal(res.authorId, ACTOR_RENTER);
+      assert.equal(res.targetUserId, ACTOR_OWNER);
+      assert.equal(createdReview.targetUserId, ACTOR_OWNER);
+      assert.equal(createdEvent.eventType, 'REVIEW_SUBMITTED');
+      assert.equal(createdNotif.userId, ACTOR_OWNER);
+    });
+
+    it('owner writes review for renter, automatically targeting renter', async () => {
+      let createdReview: any = null;
+
+      mockPrisma.review.create = async (args: any) => {
+        createdReview = args.data;
+        return {
+          id: 'rev-owner-1',
+          ...args.data,
+          createdAt: new Date(),
+          author: mockBooking.owner,
+          targetUser: mockBooking.renter,
+        };
+      };
+
+      const res = await service.createReview(BOOKING_ID, ACTOR_OWNER, {
+        score: 5,
+        comment: 'Khách giữ xe rất sạch sẽ, đúng giờ!',
+      });
+
+      assert.equal(res.authorId, ACTOR_OWNER);
+      assert.equal(res.targetUserId, ACTOR_RENTER);
+      assert.equal(createdReview.targetUserId, ACTOR_RENTER);
+    });
+  });
+
+  describe('getBookingReviews', () => {
+    it('rejects 404 if booking not found', async () => {
+      mockPrisma.booking.findUnique = async () => null;
+
+      await assert.rejects(
+        () => service.getBookingReviews('non-existent'),
+        (err: any) =>
+          err instanceof NotFoundException && (err.getResponse() as any)?.code === 'NOT_FOUND',
+      );
+    });
+
+    it('returns reviews for the booking', async () => {
+      mockPrisma.review.findMany = async () => [
+        {
+          id: 'rev-1',
+          bookingId: BOOKING_ID,
+          authorId: ACTOR_RENTER,
+          targetUserId: ACTOR_OWNER,
+          score: 5,
+          comment: 'Xe tuyệt vời',
+          createdAt: new Date(),
+          author: mockBooking.renter,
+          targetUser: mockBooking.owner,
+        },
+      ];
+
+      const res = await service.getBookingReviews(BOOKING_ID, ACTOR_RENTER);
+      assert.equal(res.length, 1);
+      assert.equal(res[0]!.score, 5);
+      assert.equal(res[0]!.author?.name, 'Thuê 1');
     });
   });
 
   describe('getVehicleReviews', () => {
-    it('6. trả về thống kê số sao trung bình và danh sách review của xe', async () => {
-      mockPrisma.vehicle.findUnique = async () => ({ id: 'v-100' });
+    it('rejects 404 if vehicle not found', async () => {
+      mockPrisma.vehicle.findUnique = async () => null;
+
+      await assert.rejects(
+        () => service.getVehicleReviews('non-existent'),
+        (err: any) =>
+          err instanceof NotFoundException && (err.getResponse() as any)?.code === 'NOT_FOUND',
+      );
+    });
+
+    it('calculates averageScore and totalReviews correctly', async () => {
       mockPrisma.review.findMany = async () => [
         {
           id: 'rev-1',
-          bookingId: 'b-100',
-          authorId: 'u-1',
-          targetUserId: 'u-owner',
+          bookingId: BOOKING_ID,
+          authorId: ACTOR_RENTER,
+          targetUserId: ACTOR_OWNER,
           score: 5,
-          comment: 'Tuyet voi!',
+          comment: 'Tuyệt vời',
           createdAt: new Date(),
-          author: { name: 'User 1' },
+          booking: { renterId: ACTOR_RENTER },
+          author: mockBooking.renter,
+          targetUser: mockBooking.owner,
         },
         {
           id: 'rev-2',
-          bookingId: 'b-101',
-          authorId: 'u-2',
-          targetUserId: 'u-owner',
+          bookingId: 'booking-2',
+          authorId: 'renter-2',
+          targetUserId: ACTOR_OWNER,
           score: 4,
-          comment: 'Kha on',
+          comment: 'Xe tốt',
           createdAt: new Date(),
-          author: { name: 'User 2' },
+          booking: { renterId: 'renter-2' },
+          author: { id: 'renter-2', name: 'Renter Hai' },
+          targetUser: mockBooking.owner,
         },
       ];
 
-      const res = await service.getVehicleReviews('v-100');
-      assert.equal(res.vehicleId, 'v-100');
+      const res = await service.getVehicleReviews(VEHICLE_ID);
       assert.equal(res.totalReviews, 2);
-      assert.equal(res.averageScore, 4.5);
+      assert.equal(res.averageScore, 4.5); // (5 + 4) / 2 = 4.5
       assert.equal(res.reviews.length, 2);
     });
   });

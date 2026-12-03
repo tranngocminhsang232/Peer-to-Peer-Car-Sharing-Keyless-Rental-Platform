@@ -225,12 +225,22 @@ export async function fetchPricingPreviewApi(
 // Auth & User Profile APIs
 // -----------------------------------------------------------------------------
 
-export async function fetchCsrfToken(): Promise<string> {
-  const res = await fetch('/api/v1/auth/csrf', {
-    headers: { Accept: 'application/json' },
-  });
-  const data = await handleResponse<{ data: { csrfToken: string } }>(res);
-  return data.data.csrfToken;
+let pendingCsrfRequest: Promise<string> | null = null;
+
+export function fetchCsrfToken(): Promise<string> {
+  // Concurrent auth initialization must share one cookie rotation (React Strict Mode).
+  if (!pendingCsrfRequest) {
+    pendingCsrfRequest = (async () => {
+      const res = await fetch('/api/v1/auth/csrf', {
+        headers: { Accept: 'application/json' },
+      });
+      const data = await handleResponse<{ data: { csrfToken: string } }>(res);
+      return data.data.csrfToken;
+    })().finally(() => {
+      pendingCsrfRequest = null;
+    });
+  }
+  return pendingCsrfRequest;
 }
 
 export async function loginApi(email: string, password: string): Promise<User> {
@@ -446,6 +456,7 @@ export async function fetchMediaReadUrl(mediaId: string): Promise<string> {
 
 export async function fetchOwnerVehicles(): Promise<OwnerVehicle[]> {
   const res = await fetch('/api/v1/owner/vehicles', {
+    credentials: 'include',
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   });
@@ -487,6 +498,16 @@ export async function publishVehicle(id: string, csrfToken: string): Promise<Own
       Accept: 'application/json',
       'x-csrf-token': csrfToken,
     },
+  });
+  const json = await handleResponse<OwnerVehicleResponse>(res);
+  return json.data;
+}
+
+export async function unpublishVehicle(id: string, csrfToken: string): Promise<OwnerVehicle> {
+  const res = await fetch(`/api/v1/owner/vehicles/${id}/unpublish`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json', 'x-csrf-token': csrfToken },
   });
   const json = await handleResponse<OwnerVehicleResponse>(res);
   return json.data;
@@ -551,6 +572,7 @@ export async function fetchBookingsApi(params?: {
 
   const res = await fetch(url, {
     method: 'GET',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
     },
@@ -561,6 +583,7 @@ export async function fetchBookingsApi(params?: {
 export async function fetchBookingDetailApi(id: string): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}`, {
     method: 'GET',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
     },
@@ -572,6 +595,7 @@ export async function fetchBookingDetailApi(id: string): Promise<Booking> {
 export async function approveBookingApi(id: string, csrfToken: string): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/approve`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'x-csrf-token': csrfToken,
@@ -588,6 +612,7 @@ export async function rejectBookingApi(
 ): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/reject`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -606,6 +631,7 @@ export async function cancelBookingApi(
 ): Promise<Booking> {
   const res = await fetch(`/api/v1/bookings/${id}/cancel`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -635,6 +661,7 @@ export async function createPaymentIntentApi(
 ): Promise<Payment> {
   const res = await fetch('/api/v1/payments/create-intent', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -665,6 +692,18 @@ export async function fetchPaymentByRefApi(ref: string): Promise<Payment> {
     headers: {
       Accept: 'application/json',
     },
+  });
+  const json = await handleResponse<PaymentResponse>(res);
+  return json.data;
+}
+
+export async function fetchPublicPaymentStatusApi(ref: string): Promise<Payment> {
+  const res = await fetch(`/api/v1/payments/public-status/${encodeURIComponent(ref)}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
   });
   const json = await handleResponse<PaymentResponse>(res);
   return json.data;

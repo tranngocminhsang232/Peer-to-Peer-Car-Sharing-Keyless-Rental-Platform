@@ -5,11 +5,10 @@ import {
   BadRequestException,
   ConflictException,
   UnprocessableEntityException,
-  Optional,
-  Inject,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MediaService } from '../media/media.service';
 import {
   InspectionType,
   InspectionAngle,
@@ -21,19 +20,13 @@ import {
 import { SaveInspectionDto } from './dto/save-inspection.dto';
 import { InspectionResponseDto, InspectionPhotoDto } from './dto/inspection-response.dto';
 
-export interface MediaServiceLike {
-  getReadUrl(mediaId: string, actorId?: string): Promise<{ url: string }>;
-}
-
 type InspectionWithPhotos = Inspection & { photos: InspectionPhoto[] };
 
 @Injectable()
 export class InspectionsService {
   constructor(
     private readonly prisma: PrismaService,
-    @Optional()
-    @Inject('MediaService')
-    private readonly mediaService?: MediaServiceLike,
+    private readonly mediaService: MediaService,
   ) {}
 
   async saveInspection(
@@ -324,8 +317,8 @@ export class InspectionsService {
       insp.photos.map(async (photo) => {
         let readUrl: string | undefined;
         try {
-          const res = await this.mediaService?.getReadUrl(photo.mediaId, actorId);
-          readUrl = res?.url;
+          const res = await this.mediaService.getReadUrl(photo.mediaId, actorId);
+          readUrl = res.url;
         } catch {
           // If presigned URL fails, leave undefined
         }

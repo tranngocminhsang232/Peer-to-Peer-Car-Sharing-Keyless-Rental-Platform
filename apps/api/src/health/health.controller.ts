@@ -1,18 +1,39 @@
-import { Controller, Get, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { HealthService, type HealthCheckResult } from './health.service';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 
-@ApiTags('Health')
+export interface HealthCheckData {
+  status: 'ok';
+  timestamp: string;
+  uptime: number;
+  database: 'connected';
+}
+
+export interface HealthCheckResponse {
+  data: HealthCheckData;
+}
+
 @Controller('health')
 export class HealthController {
-  constructor(private readonly healthService: HealthService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Kiểm tra trạng thái sẵn sàng của hệ thống và cơ sở dữ liệu' })
-  @ApiResponse({ status: 200, description: 'Hệ thống hoạt động bình thường' })
-  @ApiResponse({ status: 503, description: 'Dịch vụ hoặc cơ sở dữ liệu chưa sẵn sàng' })
-  async check(): Promise<HealthCheckResult> {
-    return this.healthService.check();
+  async check(): Promise<HealthCheckResponse> {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException({
+        code: 'DATABASE_DISCONNECTED',
+        message: 'Database connection failed',
+      });
+    }
+
+    return {
+      data: {
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+        uptime: Math.floor(process.uptime()),
+        database: 'connected',
+      },
+    };
   }
 }

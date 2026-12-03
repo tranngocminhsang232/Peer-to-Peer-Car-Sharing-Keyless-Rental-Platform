@@ -20,4 +20,5 @@ docs/
 **/next-env.d.ts
 packages/contracts/src/schema.ts
 packages/contracts/openapi.json
-README.md
+*.md
+
