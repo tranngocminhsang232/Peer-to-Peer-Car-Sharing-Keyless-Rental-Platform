@@ -3,6 +3,7 @@
 import { Icon } from './Icon';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../lib/auth-context';
+import { formatDateTime } from '../lib/format-date';
 import {
   fetchDepositSettlementApi,
   settleDepositApi,
@@ -47,17 +48,7 @@ export function DepositSettlementCard({
     return `${new Intl.NumberFormat('vi-VN').format(val)} ₫`;
   };
 
-  const formatDate = (isoStr?: string | null) => {
-    if (!isoStr) return '';
-    const d = new Date(isoStr);
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
+  const formatDate = (isoStr?: string | null) => formatDateTime(isoStr);
 
   const loadSettlement = useCallback(async () => {
     setIsLoading(true);

@@ -13,6 +13,15 @@ echo "      CAR SHARING VÀ KEYLESS RENTAL PLATFORM - TRÌNH KHỞI ĐỘNG TỰ
 echo "=============================================================================="
 echo ""
 
+# 0. Kiểm tra .env và cài đặt thư viện nếu thiếu
+if [ ! -f ".env" ]; then
+  echo "[!] Thiếu tệp .env. Hãy sao chép .env.example thành .env và cấu hình CSDL."
+  exit 1
+fi
+if [ ! -d "node_modules" ]; then
+  pnpm install --frozen-lockfile
+fi
+
 # 1. Kiểm tra loại cơ sở dữ liệu (Cloud Neon hay Local Docker)
 DB_TYPE=$(node -e "const fs = require('fs'); const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : ''; const m = env.match(/DATABASE_URL=[\"']?([^\"'\r\n]+)/); const url = m ? m[1] : ''; const isCloud = url.includes('neon.tech') || url.includes('supabase') || (!url.includes('localhost') && !url.includes('127.0.0.1') && url.length > 0); console.log(isCloud ? 'CLOUD' : 'LOCAL');")
 
@@ -55,9 +64,9 @@ else
   echo ""
 fi
 
-# 3. Đồng bộ Prisma Migrations
-echo "[3/5] Đồng bộ schema cơ sở dữ liệu & Sinh Prisma Client..."
-pnpm exec prisma generate
+# 3. Đồng bộ Prisma Migrations & Build Contracts
+echo "[3/5] Đồng bộ schema cơ sở dữ liệu, sinh Prisma Client & build contracts..."
+pnpm run dev:prepare
 if ! pnpm exec prisma migrate deploy; then
   echo "  -> Đang thử kết nối lại CSDL (chờ Neon Cloud thức dậy)..."
   sleep 3

@@ -129,6 +129,8 @@ describe('BookingsService (unit)', () => {
         create: async (args: any) => ({ id: 'notif-uuid-1', ...args.data }),
       },
       payment: {
+        findMany: async () => [],
+        create: async (args: any) => args.data,
         findFirst: async () => ({ id: 'paid-attempt' }),
         updateMany: async () => ({ count: 1 }),
       },

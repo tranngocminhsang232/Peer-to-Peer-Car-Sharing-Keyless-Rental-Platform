@@ -12,6 +12,68 @@ import { OwnerVehiclesService } from './owner-vehicles.service';
 import { CreateVehicleDto, normalizePlate } from './dto/owner-vehicle.dto';
 
 describe('OwnerVehiclesService (Unit) - G1-04', () => {
+  it('returns each vehicle uploaded cover instead of an assumed static filename', async () => {
+    const now = new Date();
+    const base = { pricePerDayVnd: 800000n, createdAt: now, updatedAt: now };
+    const fakePrisma = {
+      vehicle: {
+        findMany: async () => [
+          {
+            ...base,
+            id: 'a',
+            photos: [
+              {
+                mediaId: 'photo-a',
+                position: 0,
+                media: {
+                  state: 'VERIFIED',
+                  finalKey: 'finalized/vehicle_photo/photo-a.png',
+                  stagingKey: 'staging/photo-a.png',
+                },
+              },
+            ],
+          },
+          {
+            ...base,
+            id: 'b',
+            photos: [
+              {
+                mediaId: 'photo-b',
+                position: 0,
+                media: {
+                  state: 'VERIFIED',
+                  finalKey: 'finalized/vehicle_photo/photo-b.jpg',
+                  stagingKey: 'staging/photo-b.jpg',
+                },
+              },
+            ],
+          },
+          { ...base, id: 'empty', photos: [] },
+          {
+            ...base,
+            id: 'pending',
+            photos: [
+              {
+                mediaId: 'pending',
+                position: 0,
+                media: {
+                  state: 'STAGING',
+                  finalKey: null,
+                  stagingKey: 'staging/pending.png',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    } as any;
+    const result = await new OwnerVehiclesService(fakePrisma).getOwnerVehicles('owner');
+    assert.equal(result[0]?.coverImageUrl, '/api/v1/media/finalized/vehicle_photo/photo-a.png');
+    assert.equal(result[1]?.coverImageUrl, '/api/v1/media/finalized/vehicle_photo/photo-b.jpg');
+    assert.equal(result[2]?.coverImageUrl, null);
+    assert.equal(result[3]?.coverImageUrl, null);
+  });
+
   it('1. normalizePlate correctly standardizes various Vietnamese plate formats', () => {
     assert.equal(normalizePlate('51K-123.45'), '51K-12345');
     assert.equal(normalizePlate('30A 99999'), '30A-99999');

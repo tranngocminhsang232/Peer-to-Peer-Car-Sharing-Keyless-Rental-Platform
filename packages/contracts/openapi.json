@@ -2225,6 +2225,85 @@
         "summary": "Tạm ngừng nhận đặt xe mới; giữ nguyên các chuyến đã đặt",
         "tags": ["owner-vehicles"]
       }
+    },
+    "/api/v1/owner/vehicles/{id}/calendar-blocks": {
+      "get": {
+        "operationId": "OwnerVehiclesController_getBlocks",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["owner-vehicles"]
+      },
+      "post": {
+        "operationId": "OwnerVehiclesController_createBlock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["owner-vehicles"]
+      }
+    },
+    "/api/v1/owner/vehicles/{id}/calendar-blocks/{blockId}": {
+      "delete": {
+        "operationId": "OwnerVehiclesController_releaseBlock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blockId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["owner-vehicles"]
+      }
     }
   },
   "info": {
@@ -2308,11 +2387,11 @@
             "enum": ["NONE", "PENDING", "VERIFIED", "REJECTED"]
           },
           "capabilities": {
-            "description": "Danh sách năng lực (Capability Model): RENTER, OWNER",
+            "description": "Danh sách năng lực: RENTER, OWNER và ADMIN khi được cấp quyền",
             "example": ["RENTER", "OWNER"],
             "type": "array",
             "items": {
-              "type": "array"
+              "type": "string"
             }
           }
         },
@@ -4337,6 +4416,21 @@
           }
         },
         "required": ["averageScore", "totalReviews", "reviews"]
+      },
+      "CalendarBlockDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "endAt": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["startAt", "endAt"]
       }
     }
   }

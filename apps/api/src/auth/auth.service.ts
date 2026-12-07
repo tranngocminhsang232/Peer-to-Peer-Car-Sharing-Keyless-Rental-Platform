@@ -248,6 +248,7 @@ export class AuthService {
     emailNormalized: string;
     phone: string;
     kycStatus?: any;
+    isAdmin?: boolean;
   }): UserDto {
     return {
       id: user.id,
@@ -256,7 +257,7 @@ export class AuthService {
       phone: user.phone,
       kycStatus: user.kycStatus || 'NONE',
       // Capability Model (ADR-04): Mọi user đều có năng lực cả RENTER lẫn OWNER
-      capabilities: ['RENTER', 'OWNER'],
+      capabilities: user.isAdmin ? ['RENTER', 'OWNER', 'ADMIN'] : ['RENTER', 'OWNER'],
     };
   }
 }

@@ -5,6 +5,7 @@ import React, { Suspense, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
+import { formatDateTime } from '../../lib/format-date';
 import {
   fetchVehicleDetailApi,
   calculateQuoteApi,
@@ -44,17 +45,7 @@ function CheckoutContent() {
     return `${new Intl.NumberFormat('vi-VN').format(val)} ₫`;
   };
 
-  const formatDate = (isoStr?: string) => {
-    if (!isoStr) return '';
-    const d = new Date(isoStr);
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
+  const formatDate = (isoStr?: string) => formatDateTime(isoStr);
 
   const loadData = useCallback(async () => {
     if (!vehicleId || !startAt || !endAt) {

@@ -121,6 +121,7 @@ model User {
   emailNormalized String    @unique @map("email_normalized")
   phone           String
   passwordHash    String?   @map("password_hash")
+  isAdmin         Boolean   @default(false) @map("is_admin")
   kycStatus       KycStatus @default(NONE) @map("kyc_status")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 

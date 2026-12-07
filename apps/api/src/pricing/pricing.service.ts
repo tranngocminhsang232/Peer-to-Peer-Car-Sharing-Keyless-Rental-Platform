@@ -13,6 +13,15 @@ const PRICING_VERSION = 'daily-v1';
 const MIN_RENTAL_HOURS = 1;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
+const PLATFORM_SERVICE_FEE_RATE = 0.1;
+const WEEKEND_SURCHARGE_RATE = 0.1;
+const INSURANCE_STANDARD_RATE_PER_DAY = 100_000;
+const INSURANCE_PREMIUM_RATE_PER_DAY = 200_000;
+const DEPOSIT_STANDARD_VND = 5_000_000;
+const DEPOSIT_MID_VND = 10_000_000;
+const DEPOSIT_HIGH_VND = 15_000_000;
+const MID_PRICE_THRESHOLD_VND = 1_000_000;
+const HIGH_PRICE_THRESHOLD_VND = 2_000_000;
 
 @Injectable()
 export class PricingService {
@@ -74,14 +83,14 @@ export class PricingService {
       }
       current.setUTCDate(current.getUTCDate() + 1);
     }
-    const peakSurchargeVnd = Math.round(weekendDays * (pricePerDayVnd * 0.1));
+    const peakSurchargeVnd = Math.round(weekendDays * (pricePerDayVnd * WEEKEND_SURCHARGE_RATE));
 
     // 4. Insurance Fee
     let insuranceDaily = 0;
     if (dto.insurancePackage === InsurancePackageTier.PREMIUM) {
-      insuranceDaily = 200000;
+      insuranceDaily = INSURANCE_PREMIUM_RATE_PER_DAY;
     } else if (dto.insurancePackage === InsurancePackageTier.STANDARD) {
-      insuranceDaily = 100000;
+      insuranceDaily = INSURANCE_STANDARD_RATE_PER_DAY;
     }
     const insuranceFeeVnd = insuranceDaily * rentalDays;
 
@@ -100,14 +109,14 @@ export class PricingService {
     const subtotalVnd = Math.max(0, subtotalBeforeDiscountVnd - discountVnd);
 
     // 7. Platform Service Fee (10% of baseRent + peakSurcharge)
-    const serviceFeeVnd = Math.round((baseRentVnd + peakSurchargeVnd) * 0.1);
+    const serviceFeeVnd = Math.round((baseRentVnd + peakSurchargeVnd) * PLATFORM_SERVICE_FEE_RATE);
 
     // 8. Deposit based on daily price tier
-    let depositVnd = 5000000;
-    if (pricePerDayVnd > 2000000) {
-      depositVnd = 15000000;
-    } else if (pricePerDayVnd > 1000000) {
-      depositVnd = 10000000;
+    let depositVnd = DEPOSIT_STANDARD_VND;
+    if (pricePerDayVnd > HIGH_PRICE_THRESHOLD_VND) {
+      depositVnd = DEPOSIT_HIGH_VND;
+    } else if (pricePerDayVnd > MID_PRICE_THRESHOLD_VND) {
+      depositVnd = DEPOSIT_MID_VND;
     }
 
     // 9. Total (Strict mathematical integrity: total = subtotal + serviceFee + deposit)

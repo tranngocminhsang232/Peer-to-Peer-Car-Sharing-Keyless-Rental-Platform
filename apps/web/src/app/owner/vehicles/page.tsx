@@ -1,5 +1,6 @@
 'use client';
 
+import { OwnerCalendar } from '../../../components/OwnerCalendar';
 import { Icon } from '../../../components/Icon';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -169,12 +170,15 @@ export default function OwnerVehiclesPage() {
               >
                 <div className="relative h-36 w-full overflow-hidden bg-slate-100">
                   <img
-                    src={`/images/vehicles/${v.id}/cover.jpg`}
+                    src={v.coverImageUrl || `/images/vehicles/${v.id}/cover.jpg`}
                     alt={`${v.brand} ${v.model}`}
                     className="h-full w-full object-cover"
                     onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = '/images/vehicles/default-car.jpg';
+                      if (
+                        e.currentTarget.getAttribute('src') !== '/images/vehicles/default-car.jpg'
+                      ) {
+                        e.currentTarget.src = '/images/vehicles/default-car.jpg';
+                      }
                     }}
                   />
                 </div>
@@ -239,6 +243,7 @@ export default function OwnerVehiclesPage() {
                       </span>
                     </div>
 
+                    <OwnerCalendar vehicleId={v.id} />
                     {v.status !== 'PUBLISHED' && (
                       <button
                         id={`publish-btn-${v.id}`}

@@ -1,9 +1,10 @@
 'use client';
 
 import { Icon } from '../../../components/Icon';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
+import { formatDateTime } from '../../../lib/format-date';
 import { fetchBookingsApi, approveBookingApi, rejectBookingApi } from '../../../lib/api';
 import type { Booking } from '../../../lib/api';
 import { BookingStatusBadge } from '../../../components/BookingStatusBadge';
@@ -41,19 +42,11 @@ export default function OwnerBookingsPage() {
     return `${new Intl.NumberFormat('vi-VN').format(val)} ₫`;
   };
 
-  const formatDate = (isoStr?: string) => {
-    if (!isoStr) return '';
-    const d = new Date(isoStr);
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
+  const formatDate = (isoStr?: string) => formatDateTime(isoStr);
 
+  const requestVersion = useRef(0);
   const loadBookings = useCallback(async () => {
+    const version = ++requestVersion.current;
     if (!user) return;
     setIsLoading(true);
     setError(null);
@@ -62,16 +55,20 @@ export default function OwnerBookingsPage() {
         perspective: 'owner',
         status: activeTab === 'REQUESTED' ? 'REQUESTED' : undefined,
       });
-      setBookings(res.data);
+      if (version === requestVersion.current) setBookings(res.data);
     } catch (err: any) {
-      setError(err.message || 'Không thể tải danh sách yêu cầu thuê xe.');
+      if (version === requestVersion.current)
+        setError(err.message || 'Không thể tải danh sách yêu cầu thuê xe.');
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
   }, [user, activeTab]);
 
   useEffect(() => {
     loadBookings();
+    return () => {
+      requestVersion.current++;
+    };
   }, [loadBookings]);
 
   const handleApprove = async (booking: Booking) => {

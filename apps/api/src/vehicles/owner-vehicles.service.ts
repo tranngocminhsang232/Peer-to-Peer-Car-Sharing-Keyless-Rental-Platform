@@ -99,7 +99,7 @@ export class OwnerVehiclesService {
         where: { id: vehicle.id },
         include: {
           amenities: true,
-          photos: { orderBy: { position: 'asc' } },
+          photos: { orderBy: { position: 'asc' }, include: { media: true } },
         },
       });
     });
@@ -112,7 +112,7 @@ export class OwnerVehiclesService {
       where: { ownerId },
       include: {
         amenities: true,
-        photos: { orderBy: { position: 'asc' } },
+        photos: { orderBy: { position: 'asc' }, include: { media: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -125,7 +125,7 @@ export class OwnerVehiclesService {
       where: { id: vehicleId },
       include: {
         amenities: true,
-        photos: { orderBy: { position: 'asc' } },
+        photos: { orderBy: { position: 'asc' }, include: { media: true } },
       },
     });
 
@@ -243,7 +243,7 @@ export class OwnerVehiclesService {
         where: { id: vehicleId },
         include: {
           amenities: true,
-          photos: { orderBy: { position: 'asc' } },
+          photos: { orderBy: { position: 'asc' }, include: { media: true } },
         },
       });
     });
@@ -251,13 +251,61 @@ export class OwnerVehiclesService {
     return this.mapToDto(updated);
   }
 
+  async getBlocks(vehicleId: string, ownerId: string) {
+    await this.getOwnerVehicleById(vehicleId, ownerId);
+    return this.prisma.vehicleCalendar.findMany({
+      where: { vehicleId, kind: 'OWNER_BLOCK', releasedAt: null },
+      orderBy: { startAt: 'asc' },
+    });
+  }
+  async createBlock(
+    vehicleId: string,
+    ownerId: string,
+    dto: { startAt: string; endAt: string; reason?: string },
+  ) {
+    await this.getOwnerVehicleById(vehicleId, ownerId);
+    const startAt = new Date(dto.startAt),
+      endAt = new Date(dto.endAt);
+    if (endAt <= startAt || startAt < new Date())
+      throw new BadRequestException(
+        'Lịch bận phải ở tương lai và giờ kết thúc phải sau giờ bắt đầu.',
+      );
+    try {
+      return await this.prisma.vehicleCalendar.create({
+        data: { vehicleId, kind: 'OWNER_BLOCK', startAt, endAt, reason: dto.reason },
+      });
+    } catch (error) {
+      if (
+        (error instanceof Prisma.PrismaClientUnknownRequestError ||
+          error instanceof Prisma.PrismaClientKnownRequestError) &&
+        /23P01|vehicle_calendar_no_overlap|exclusion constraint/i.test(error.message)
+      ) {
+        throw new ConflictException(
+          'Khoảng bận trùng với lịch đã giữ. Vui lòng chọn thời gian khác.',
+        );
+      }
+      throw error;
+    }
+  }
+  async releaseBlock(vehicleId: string, blockId: string, ownerId: string) {
+    await this.getOwnerVehicleById(vehicleId, ownerId);
+    const result = await this.prisma.vehicleCalendar.updateMany({
+      where: { id: blockId, vehicleId, kind: 'OWNER_BLOCK', releasedAt: null },
+      data: { releasedAt: new Date() },
+    });
+    if (!result.count) throw new NotFoundException('Không tìm thấy lịch bận đang hoạt động.');
+    return { released: true };
+  }
   async unpublishVehicle(vehicleId: string, ownerId: string): Promise<OwnerVehicleDto> {
     // Ownership is checked before changing state; existing bookings remain intact.
     await this.getOwnerVehicleById(vehicleId, ownerId);
     const updated = await this.prisma.vehicle.update({
       where: { id: vehicleId, ownerId },
       data: { status: VehicleStatus.ARCHIVED, version: { increment: 1 } },
-      include: { amenities: true, photos: { orderBy: { position: 'asc' } } },
+      include: {
+        amenities: true,
+        photos: { orderBy: { position: 'asc' }, include: { media: true } },
+      },
     });
     return this.mapToDto(updated);
   }
@@ -303,7 +351,7 @@ export class OwnerVehiclesService {
       },
       include: {
         amenities: true,
-        photos: { orderBy: { position: 'asc' } },
+        photos: { orderBy: { position: 'asc' }, include: { media: true } },
       },
     });
 
@@ -330,8 +378,14 @@ export class OwnerVehiclesService {
     createdAt: Date;
     updatedAt: Date;
     amenities?: { amenityCode: string }[];
-    photos?: { mediaId: string; position: number }[];
+    photos?: {
+      mediaId: string;
+      position: number;
+      media?: { state: MediaState; finalKey: string | null; stagingKey: string };
+    }[];
   }): OwnerVehicleDto {
+    const cover = vehicle.photos?.find((p) => p.media?.state === MediaState.VERIFIED)?.media;
+    const coverKey = cover?.finalKey || cover?.stagingKey;
     return {
       id: vehicle.id,
       ownerId: vehicle.ownerId,
@@ -354,7 +408,7 @@ export class OwnerVehiclesService {
         mediaId: p.mediaId,
         position: p.position,
       })),
-      coverImageUrl: `/api/v1/media/vehicles/${vehicle.id}/cover.jpg`,
+      coverImageUrl: coverKey ? `/api/v1/media/${coverKey}` : null,
       createdAt: vehicle.createdAt.toISOString(),
       updatedAt: vehicle.updatedAt.toISOString(),
     };

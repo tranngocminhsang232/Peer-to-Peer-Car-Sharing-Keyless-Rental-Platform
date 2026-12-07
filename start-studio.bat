@@ -11,6 +11,17 @@ echo.
 cd /d "%~dp0"
 set "PATH=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\resources\bin;C:\Program Files\Docker\Docker\resources\bin;%APPDATA%\npm;C:\Users\ADMIN\AppData\Roaming\npm;%ProgramFiles%\nodejs;%PATH%"
 
+if not exist ".env" (
+    echo [!] Thieu .env. Sao chep .env.example thanh .env va cau hinh CSDL.
+    pause
+    exit /b 1
+)
+if not exist "node_modules\.bin\prisma.cmd" (
+    echo [!] Chua cai dat thu vien. Hay chay "pnpm install" hoac chay start-dev.bat truoc!
+    pause
+    exit /b 1
+)
+
 :: 1. Kiem tra loai co so du lieu (Cloud Neon hay Local Docker)
 set "DB_TYPE=LOCAL"
 for /f %%i in ('node tools/detect-db.mjs') do set DB_TYPE=%%i
@@ -93,11 +104,25 @@ echo.
 :: 3. Khoi dong Prisma Studio
 echo [2/3] Giai phong port 5555 neu co va khoi dong Prisma Studio...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
+ping 127.0.0.1 -n 2 >nul
 start "CarSharing - Prisma Studio (Port 5555)" /D "%~dp0" cmd /k "chcp 65001 > nul && title Prisma Studio && pnpm exec prisma studio --browser none --port 5555"
 
-:: 4. Mo trinh duyet 1 tab duy nhat
-echo [3/3] Dang mo trinh duyet quan tri CSDL...
-ping 127.0.0.1 -n 4 >nul
+:: 4. Cho Prisma Studio san sang tren port 5555 roi moi mo trinh duyet
+echo [3/3] Dang cho Prisma Studio khoi dong tren cong 5555...
+set studio_wait=0
+:wait_studio_loop
+powershell -NoProfile -Command "try { $tcp = New-Object System.Net.Sockets.TcpClient('127.0.0.1', 5555); $tcp.Close(); exit 0 } catch { exit 1 }" >nul 2>&1
+if %errorlevel% equ 0 goto studio_is_ready
+ping 127.0.0.1 -n 2 >nul
+set /a studio_wait+=1
+if !studio_wait! geq 20 (
+    echo   [!] Prisma Studio mat nhieu thoi gian de khoi dong. Kiem tra cua so "CarSharing - Prisma Studio".
+    pause
+    exit /b 1
+)
+goto wait_studio_loop
+
+:studio_is_ready
 start http://localhost:5555
 
 echo.

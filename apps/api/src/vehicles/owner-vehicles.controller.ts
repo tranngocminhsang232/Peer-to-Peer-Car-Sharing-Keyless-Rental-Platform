@@ -1,5 +1,7 @@
+import { CalendarBlockDto } from './dto/calendar-block.dto';
 import {
   Body,
+  Delete,
   Controller,
   Get,
   HttpCode,
@@ -148,5 +150,29 @@ export class OwnerVehiclesController {
     @Param('id', ParseUuidPipe) id: string,
   ): Promise<OwnerVehicleDto> {
     return this.ownerVehiclesService.unpublishVehicle(id, user.id);
+  }
+
+  @Get(':id/calendar-blocks')
+  @UseGuards(SessionGuard)
+  async getBlocks(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUuidPipe) id: string) {
+    return this.ownerVehiclesService.getBlocks(id, user.id);
+  }
+  @Post(':id/calendar-blocks')
+  @UseGuards(SessionGuard, CsrfGuard, KycVerifiedGuard)
+  async createBlock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUuidPipe) id: string,
+    @Body() dto: CalendarBlockDto,
+  ) {
+    return this.ownerVehiclesService.createBlock(id, user.id, dto);
+  }
+  @Delete(':id/calendar-blocks/:blockId')
+  @UseGuards(SessionGuard, CsrfGuard)
+  async releaseBlock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUuidPipe) id: string,
+    @Param('blockId', ParseUuidPipe) blockId: string,
+  ) {
+    return this.ownerVehiclesService.releaseBlock(id, blockId, user.id);
   }
 }

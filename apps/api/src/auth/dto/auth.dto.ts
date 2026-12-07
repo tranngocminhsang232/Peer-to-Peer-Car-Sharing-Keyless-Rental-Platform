@@ -84,7 +84,8 @@ export class UserDto {
   kycStatus!: string;
 
   @ApiProperty({
-    description: 'Danh sách năng lực (Capability Model): RENTER, OWNER',
+    description: 'Danh sách năng lực: RENTER, OWNER và ADMIN khi được cấp quyền',
+    type: String,
     example: ['RENTER', 'OWNER'],
     isArray: true,
   })

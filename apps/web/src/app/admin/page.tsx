@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../lib/auth-context';
+import { formatDate } from '../../lib/format-date';
 import { AuthModal } from '../../components/AuthModal';
 import {
   AdminDriverLicenseItem,
@@ -131,11 +132,7 @@ export default function AdminPage() {
     );
   }
 
-  const isAdmin = Boolean(
-    user &&
-    (user.email.toLowerCase().startsWith('admin') || user.name?.toLowerCase().includes('quản trị')),
-  );
-
+  const isAdmin = Boolean(user?.capabilities?.includes('ADMIN'));
   if (!user || !isAdmin) {
     return (
       <main id="main-content" tabIndex={-1} className="site-container py-16">
@@ -331,7 +328,7 @@ export default function AdminPage() {
                           {item.licenseNumber}
                         </div>
                         <div className="text-xs text-slate-400">
-                          Sinh: {new Date(item.dateOfBirth).toLocaleDateString('vi-VN')}
+                          Sinh: {formatDate(item.dateOfBirth)}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -339,7 +336,7 @@ export default function AdminPage() {
                           {item.licenseClass}
                         </span>
                         <div className="mt-1 text-xs text-slate-500">
-                          Hạn: {new Date(item.expiryDate).toLocaleDateString('vi-VN')}
+                          Hạn: {formatDate(item.expiryDate)}
                         </div>
                       </td>
                       <td className="px-6 py-4">

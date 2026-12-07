@@ -25,11 +25,27 @@ if not exist "node_modules\.bin\prisma.cmd" (
         exit /b 1
     )
 )
+
+:: Giai phong port cu (3000, 4000, 5555) truoc khi prisma generate de tranh loi khoa file EPERM tren Windows
+echo [0/5] Giai phong tien trinh cu (neu co) va chuan bi Prisma Client / Contracts...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 3000,4000,5555 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
+ping 127.0.0.1 -n 2 >nul
+
 call pnpm run dev:prepare
 if errorlevel 1 (
-    echo [!] Khong the tao Prisma Client hoac build contracts.
-    pause
-    exit /b 1
+    if exist "node_modules\.prisma\client\index.d.ts" (
+        echo   [!] Canh bao: prisma generate bi khoa file tam thoi, thu build @carsharing/contracts...
+        call pnpm --filter @carsharing/contracts build
+        if errorlevel 1 (
+            echo [!] Khong the build @carsharing/contracts.
+            pause
+            exit /b 1
+        )
+    ) else (
+        echo [!] Khong the tao Prisma Client hoac build contracts.
+        pause
+        exit /b 1
+    )
 )
 
 :: 1. Kiem tra loai co so du lieu (Cloud Neon hay Local Docker)
@@ -115,9 +131,8 @@ goto wait_pg_loop
 echo.
 
 :skip_docker
-:: 3. Kiem tra Prisma Migrations va Sinh ma nguon Prisma Client
-echo [3/5] Dong bo schema co so du lieu va sinh ma nguon Prisma Client...
-call pnpm exec prisma generate
+:: 3. Kiem tra Prisma Migrations
+echo [3/5] Dong bo schema co so du lieu...
 call pnpm exec prisma migrate deploy
 if %errorlevel% neq 0 (
     echo   -^> Dang thu ket noi lai CSDL [cho Neon Cloud thuc day]...

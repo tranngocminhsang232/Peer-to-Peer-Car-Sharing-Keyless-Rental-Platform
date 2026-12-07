@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../lib/auth-context';
 import { AuthModal } from './AuthModal';
+import { DateTimeSegmentInput } from './DateTimeSegmentInput';
 import { kycContinuation } from '../lib/rental-continuation';
 import { calculateQuoteApi } from '../lib/api';
 import type { Quote } from '../lib/api';
@@ -60,7 +61,7 @@ export function PricingCalculator({
     Date.parse(endDateStr) > Date.parse(startDateStr);
   const dateError =
     !startDateStr || !endDateStr
-      ? 'Chọn đầy đủ thời gian nhận và trả xe.'
+      ? 'Nhập ngày giờ đúng định dạng dd/mm/yyyy HH:mm (VD: 08/12/2026 08:00).'
       : !datesValid
         ? 'Thời gian trả xe phải sau thời gian nhận xe.'
         : null;
@@ -171,14 +172,13 @@ export function PricingCalculator({
           >
             Nhận xe
           </label>
-          <input
+          <DateTimeSegmentInput
             id="start-date-input"
-            type="datetime-local"
-            aria-invalid={!!dateError}
-            aria-describedby={dateError ? 'rental-date-error' : undefined}
             value={startDateStr}
-            onChange={(e) => setStartDateStr(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm font-medium text-slate-800 transition-colors focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            ariaInvalid={!!dateError}
+            ariaDescribedBy={dateError ? 'rental-date-error' : undefined}
+            calendarAriaLabel="Mở lịch chọn ngày nhận xe"
+            onChange={setStartDateStr}
           />
         </div>
         <div>
@@ -188,15 +188,14 @@ export function PricingCalculator({
           >
             Trả xe
           </label>
-          <input
+          <DateTimeSegmentInput
             id="end-date-input"
-            type="datetime-local"
-            min={startDateStr}
-            aria-invalid={!!dateError}
-            aria-describedby={dateError ? 'rental-date-error' : undefined}
             value={endDateStr}
-            onChange={(e) => setEndDateStr(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm font-medium text-slate-800 transition-colors focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            min={startDateStr}
+            ariaInvalid={!!dateError}
+            ariaDescribedBy={dateError ? 'rental-date-error' : undefined}
+            calendarAriaLabel="Mở lịch chọn ngày trả xe"
+            onChange={setEndDateStr}
           />
         </div>
       </div>

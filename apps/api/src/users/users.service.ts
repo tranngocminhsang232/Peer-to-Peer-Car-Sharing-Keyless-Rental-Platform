@@ -12,6 +12,20 @@ import type {
   VerifyDriverLicenseDto,
 } from './dto/submit-license.dto';
 
+function validateDriverAge(dateOfBirth: Date): void {
+  const today = new Date().toISOString().slice(0, 10);
+  const birthday = dateOfBirth.toISOString().slice(0, 10);
+  const age =
+    Number(today.slice(0, 4)) -
+    Number(birthday.slice(0, 4)) -
+    (today.slice(5) < birthday.slice(5) ? 1 : 0);
+  if (age < 18 || age > 70)
+    throw new BadRequestException({
+      code: 'VALIDATION_ERROR',
+      message: 'Người lái xe phải từ đủ 18 tuổi đến hết 70 tuổi',
+    });
+}
+
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -39,16 +53,10 @@ export class UsersService {
       });
     }
 
-    // 2. Kiểm tra độ tuổi tối thiểu 18 tuổi
+    // 2. Kiểm tra độ tuổi từ đủ 18 đến hết 70 tuổi
     const dob = new Date(dto.dateOfBirth);
-    const maxDob = new Date();
-    maxDob.setFullYear(maxDob.getFullYear() - 18);
-    if (isNaN(dob.getTime()) || dob > maxDob) {
-      throw new BadRequestException({
-        message: 'Người lái xe phải từ đủ 18 tuổi trở lên',
-        code: 'VALIDATION_ERROR',
-      });
-    }
+    if (isNaN(dob.getTime())) throw new BadRequestException('Ngày sinh không hợp lệ.');
+    validateDriverAge(dob);
 
     // 3. Kiểm tra nếu đã được xác thực trước đó
     const existing = await this.prisma.driverLicense.findUnique({
@@ -120,6 +128,7 @@ export class UsersService {
       });
     }
 
+    if (dto.status === 'VERIFIED') validateDriverAge(existing.dateOfBirth);
     const verifiedAt = dto.status === 'VERIFIED' ? new Date() : null;
     const rejectionReason = dto.status === 'REJECTED' ? dto.rejectionReason : null;
 

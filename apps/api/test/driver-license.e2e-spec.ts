@@ -5,6 +5,8 @@ import cookieParser from 'cookie-parser';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+import type { DriverLicense, KycStatus } from '@prisma/client';
 import { HttpExceptionFilter, TransformInterceptor } from '../src/common';
 
 describe('Driver License KYC API (e2e) - G1-02', () => {
@@ -12,6 +14,11 @@ describe('Driver License KYC API (e2e) - G1-02', () => {
   let sessionCookies: string[];
   let csrfToken: string;
   let userId: string;
+  let adminCookies: string[];
+  let adminCsrf: string;
+  let prisma: PrismaService;
+  let originalLicense: DriverLicense | null;
+  let originalKycStatus: KycStatus;
 
   before(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -49,14 +56,33 @@ describe('Driver License KYC API (e2e) - G1-02', () => {
     sessionCookies = cookies.map((c) => (c.split(';')[0] as string) || c);
 
     // Dọn dẹp trạng thái KYC của renter1 trước khi chạy test để bảo đảm tính độc lập
-    const { PrismaService } = await import('../src/prisma/prisma.service');
-    const prisma = app.get(PrismaService);
+    prisma = app.get(PrismaService);
+    originalLicense = await prisma.driverLicense.findUnique({ where: { userId } });
+    originalKycStatus = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).kycStatus;
+    const adminLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@carsharing.local', password: 'DemoPassword123!' })
+      .expect(200);
+    adminCsrf = adminLogin.body.data.csrfToken;
+    adminCookies = (adminLogin.headers['set-cookie'] as unknown as string[]).map(
+      (c) => c.split(';')[0]!,
+    );
     await prisma.driverLicense.deleteMany({ where: { userId } });
     await prisma.user.update({ where: { id: userId }, data: { kycStatus: 'NONE' } });
   });
 
   after(async () => {
-    await app.close();
+    try {
+      if (prisma && userId && originalKycStatus) {
+        await prisma.$transaction(async (tx) => {
+          await tx.driverLicense.deleteMany({ where: { userId } });
+          if (originalLicense) await tx.driverLicense.create({ data: originalLicense });
+          await tx.user.update({ where: { id: userId }, data: { kycStatus: originalKycStatus } });
+        });
+      }
+    } finally {
+      await app.close();
+    }
   });
 
   it('1. GET /api/v1/users/me/driver-license returns null before submission', async () => {
@@ -148,11 +174,26 @@ describe('Driver License KYC API (e2e) - G1-02', () => {
     assert.equal(res.body.data.fullName, 'THUÊ 1');
   });
 
-  it('6. POST /api/v1/users/:id/driver-license/verify approves driver license with 200 VERIFIED', async () => {
-    const res = await request(app.getHttpServer())
+  it('ordinary users cannot list KYC records or approve their own license', async () => {
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/users/admin/driver-licenses')
+      .set('Cookie', sessionCookies)
+      .expect(403);
+    assert.equal(list.body.error.code, 'ADMIN_REQUIRED');
+    const approve = await request(app.getHttpServer())
       .post(`/api/v1/users/${userId}/driver-license/verify`)
       .set('Cookie', sessionCookies)
       .set('X-CSRF-Token', csrfToken)
+      .send({ status: 'VERIFIED' })
+      .expect(403);
+    assert.equal(approve.body.error.code, 'ADMIN_REQUIRED');
+  });
+
+  it('6. POST /api/v1/users/:id/driver-license/verify approves driver license with 200 VERIFIED', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/v1/users/${userId}/driver-license/verify`)
+      .set('Cookie', adminCookies)
+      .set('X-CSRF-Token', adminCsrf)
       .send({
         status: 'VERIFIED',
       })

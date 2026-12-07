@@ -16,10 +16,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const owner = pathname.startsWith('/owner');
   const { user } = useAuth();
-  const isAdmin = Boolean(
-    user &&
-    (user.email.toLowerCase().startsWith('admin') || user.name?.toLowerCase().includes('quản trị')),
-  );
+  const isAdmin = Boolean(user?.capabilities?.includes('ADMIN'));
   return (
     <>
       <a href="#main-content" className="skip-link">

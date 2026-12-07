@@ -195,6 +195,7 @@ export class PaymentsService {
           id: payment.bookingId,
           version: payment.booking.version,
           status: { in: ['REQUESTED', 'APPROVED'] },
+          OR: [{ status: 'APPROVED' }, { requestExpiresAt: { gt: new Date() } }],
         },
         data: { version: { increment: 1 } },
       });
@@ -218,6 +219,11 @@ export class PaymentsService {
       });
 
       if (dto.status === PaymentStatus.SUCCESS) {
+        if (payment.booking.status === 'REQUESTED')
+          await tx.booking.update({
+            where: { id: payment.bookingId },
+            data: { requestExpiresAt: new Date(Date.now() + 15 * 60 * 1000) },
+          });
         // Ghi nhận sự kiện thanh toán thành công, đơn giữ trạng thái REQUESTED chờ Chủ xe duyệt (P2P Standard)
         const event = await tx.bookingEvent.create({
           data: {

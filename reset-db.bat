@@ -20,6 +20,17 @@ if /i not "%confirm%"=="Y" (
 cd /d "%~dp0"
 set "PATH=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\resources\bin;C:\Program Files\Docker\Docker\resources\bin;%APPDATA%\npm;C:\Users\ADMIN\AppData\Roaming\npm;%ProgramFiles%\nodejs;%PATH%"
 
+if not exist ".env" (
+    echo [!] Thieu .env. Sao chep .env.example thanh .env va cau hinh CSDL.
+    pause
+    exit /b 1
+)
+if not exist "node_modules\.bin\prisma.cmd" (
+    echo [!] Chua cai dat thu vien. Hay chay "pnpm install" truoc!
+    pause
+    exit /b 1
+)
+
 :: 1. Kiem tra loai co so du lieu (Cloud Neon hay Local Docker)
 set "DB_TYPE=LOCAL"
 for /f %%i in ('node tools/detect-db.mjs') do set DB_TYPE=%%i
@@ -93,15 +104,38 @@ goto wait_pg_loop
 :pg_is_ready
 
 :skip_docker
-:: 3. Xoa va tao lai schema CSDL
+:: 3. Giai phong cac tien trinh dang giu ket noi DB (port 3000, 4000, 5555)
 echo.
-echo [2/3] Xoa va tao lai schema CSDL...
-call pnpm exec prisma migrate reset --force
+echo [2/4] Dung tam Backend/Frontend/Studio (neu dang chay) de tranh khoa CSDL...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 3000,4000,5555 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
+ping 127.0.0.1 -n 2 >nul
 
-:: 4. Nap lai du lieu mau ban dau
+:: 4. Xoa va tao lai schema CSDL (khong seed trung lap)
 echo.
-echo [3/3] Nap lai du lieu mau ban dau...
+echo [3/4] Xoa va tao lai schema CSDL...
+call pnpm exec prisma migrate reset --force --skip-seed
+if %errorlevel% neq 0 (
+    echo   -^> Dang thu ket noi lai CSDL [cho Neon Cloud thuc day]...
+    ping 127.0.0.1 -n 3 >nul
+    call pnpm exec prisma migrate reset --force --skip-seed
+)
+if %errorlevel% neq 0 (
+    echo.
+    echo [!] LOI: Khong the reset schema CSDL. Kiem tra ket noi mang/CSDL trong .env va thu lai!
+    pause
+    exit /b 1
+)
+
+:: 5. Nap lai du lieu mau ban dau
+echo.
+echo [4/4] Nap lai du lieu mau ban dau...
 call pnpm db:seed
+if %errorlevel% neq 0 (
+    echo.
+    echo [!] LOI: Da xoa schema nhung khong the nap lai du lieu mau (prisma db seed that bai)!
+    pause
+    exit /b 1
+)
 
 echo.
 echo ==============================================================================

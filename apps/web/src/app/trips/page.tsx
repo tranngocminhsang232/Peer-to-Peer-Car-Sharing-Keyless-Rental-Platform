@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchBookingsApi, type Booking } from '../../lib/api';
+import { formatDateTime } from '../../lib/format-date';
 
 export default function TripsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -159,10 +160,10 @@ export default function TripsPage() {
                   </h3>
                   <div className="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
                     <span>
-                      📅 Nhận: <strong>{new Date(b.startAt).toLocaleString('vi-VN')}</strong>
+                      📅 Nhận: <strong>{formatDateTime(b.startAt)}</strong>
                     </span>
                     <span>
-                      📅 Trả: <strong>{new Date(b.endAt).toLocaleString('vi-VN')}</strong>
+                      📅 Trả: <strong>{formatDateTime(b.endAt)}</strong>
                     </span>
                   </div>
                 </div>

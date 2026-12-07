@@ -46,13 +46,26 @@ else
   echo ""
 fi
 
-# Khởi động Prisma Studio
-echo "[2/3] Khởi động Prisma Studio tại port 5555..."
+# Giải phóng port 5555 cũ nếu có và khởi động Prisma Studio
+echo "[2/3] Giải phóng port 5555 (nếu có) và khởi động Prisma Studio..."
+if command -v lsof >/dev/null 2>&1; then
+  lsof -ti:5555 | xargs kill -9 2>/dev/null || true
+elif command -v fuser >/dev/null 2>&1; then
+  fuser -k 5555/tcp 2>/dev/null || true
+fi
 pnpm exec prisma studio --browser none --port 5555 &
 STUDIO_PID=$!
 
-echo "[3/3] Đang mở trình duyệt quản trị CSDL..."
-sleep 3
+echo "[3/3] Đang chờ Prisma Studio sẵn sàng trên cổng 5555..."
+wait_studio=0
+until node -e 'require("net").createConnection(5555, "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' 2>/dev/null; do
+  sleep 1
+  wait_studio=$((wait_studio + 1))
+  if [ $wait_studio -ge 30 ]; then
+    echo "  [!] Prisma Studio mất quá nhiều thời gian để khởi động."
+    break
+  fi
+done
 if [[ "$OSTYPE" == "darwin"* ]]; then
   open http://localhost:5555
 elif command -v xdg-open >/dev/null 2>&1; then

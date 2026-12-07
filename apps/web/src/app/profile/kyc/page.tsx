@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { checkoutContinuation } from '../../../lib/rental-continuation';
 import { useAuth } from '../../../lib/auth-context';
+import { formatDate, formatDateTime } from '../../../lib/format-date';
 import { AuthModal } from '../../../components/AuthModal';
+import { DateSegmentInput } from '../../../components/DateSegmentInput';
 import {
   createUploadIntent,
   fetchDriverLicense,
@@ -103,6 +105,14 @@ function KycContent() {
     setError(null);
     setSuccess(null);
     setInfo(null);
+
+    if (!dateOfBirth || !expiryDate) {
+      setError(
+        'Vui lòng nhập Ngày sinh và Ngày hết hạn đúng định dạng dd/mm/yyyy (VD: 02/03/2000).',
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -330,7 +340,7 @@ function KycContent() {
               <div>
                 <span className="text-sm text-slate-400">Ngày sinh</span>
                 <div className="text-sm font-medium text-slate-700">
-                  {new Date(license.dateOfBirth).toLocaleDateString('vi-VN')}
+                  {formatDate(license.dateOfBirth)}
                 </div>
               </div>
 
@@ -342,7 +352,7 @@ function KycContent() {
               <div>
                 <span className="text-sm text-slate-400">Ngày hết hạn</span>
                 <div className="text-sm font-medium text-slate-700">
-                  {new Date(license.expiryDate).toLocaleDateString('vi-VN')}
+                  {formatDate(license.expiryDate)}
                 </div>
               </div>
 
@@ -350,7 +360,7 @@ function KycContent() {
                 <span className="text-sm text-slate-400">Thời điểm xác minh</span>
                 <div className="text-sm font-medium text-slate-700">
                   {license.verifiedAt
-                    ? new Date(String(license.verifiedAt)).toLocaleString('vi-VN')
+                    ? formatDateTime(String(license.verifiedAt))
                     : 'Chưa xét duyệt'}
                 </div>
               </div>
@@ -408,13 +418,13 @@ function KycContent() {
                   <label htmlFor="kyc-dob" className="block text-sm font-semibold text-slate-700">
                     Ngày sinh
                   </label>
-                  <input
+                  <DateSegmentInput
                     id="kyc-dob"
-                    type="date"
                     required
                     value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                    onChange={setDateOfBirth}
+                    calendarAriaLabel="Mở lịch chọn ngày sinh"
+                    className="mt-1.5 relative flex items-center rounded-lg border border-slate-300 bg-white transition-colors focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20"
                   />
                 </div>
 
@@ -443,13 +453,13 @@ function KycContent() {
                   >
                     Ngày hết hạn (ít nhất 30 ngày)
                   </label>
-                  <input
+                  <DateSegmentInput
                     id="kyc-expiry"
-                    type="date"
                     required
                     value={expiryDate}
-                    onChange={(e) => setExpiryDate(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                    onChange={setExpiryDate}
+                    calendarAriaLabel="Mở lịch chọn ngày hết hạn"
+                    className="mt-1.5 relative flex items-center rounded-lg border border-slate-300 bg-white transition-colors focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20"
                   />
                 </div>
               </div>

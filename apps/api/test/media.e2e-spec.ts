@@ -167,6 +167,17 @@ describe('Media Service & Presigned S3 API (e2e) - G1-03', () => {
       process.env.S3_BUCKET_PRIVATE || process.env.S3_BUCKET || 'car-sharing-private';
     assert.ok(new URL(res.body.data.url).pathname.split('/').includes(expectedBucket));
     assert.ok(res.body.data.url.includes('finalized/identity_document/'));
+    const download = await fetch(res.body.data.url);
+    assert.equal(download.status, 200);
+    assert.deepEqual(
+      Buffer.from(await download.arrayBuffer()),
+      Buffer.from('FAKE_JPEG_IMAGE_BINARY_DATA_TEST_G1_03'),
+    );
+    const unsignedUrl = new URL(res.body.data.url);
+    unsignedUrl.search = '';
+    const unsigned = await fetch(unsignedUrl);
+    assert.equal(unsigned.status, 403, 'Private identity object must not allow unsigned reads');
+    await unsigned.arrayBuffer();
   });
 
   it('8. GET /api/v1/media/:id/read-url rejects other user from viewing IDENTITY_DOCUMENT (403 FORBIDDEN)', async () => {
@@ -220,6 +231,12 @@ describe('Media Service & Presigned S3 API (e2e) - G1-03', () => {
 
     assert.ok(publicRead.body.data.url);
     assert.ok(publicRead.body.data.url.includes('finalized/vehicle_photo/'));
+    const download = await fetch(publicRead.body.data.url);
+    assert.equal(download.status, 200);
+    assert.deepEqual(
+      Buffer.from(await download.arrayBuffer()),
+      Buffer.from('FAKE_PNG_IMAGE_BINARY_DATA'),
+    );
   });
 
   it('11. GET /api/v1/media/vehicles/:id/cover.jpg returns 200 OK with Content-Type image/jpeg', async () => {

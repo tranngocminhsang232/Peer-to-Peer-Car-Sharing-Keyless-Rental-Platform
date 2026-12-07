@@ -39,11 +39,19 @@ else
 fi
 
 echo ""
-echo "[2/3] Xóa và tạo lại schema CSDL..."
-pnpm exec prisma migrate reset --force
+echo "[2/4] Dừng tạm tiến trình trên cổng 3000, 4000, 5555 (nếu có)..."
+if command -v lsof >/dev/null 2>&1; then
+  lsof -ti:3000,4000,5555 | xargs kill -9 2>/dev/null || true
+elif command -v fuser >/dev/null 2>&1; then
+  fuser -k 3000/tcp 4000/tcp 5555/tcp 2>/dev/null || true
+fi
 
 echo ""
-echo "[3/3] Nạp lại dữ liệu mẫu ban đầu..."
+echo "[3/4] Xóa và tạo lại schema CSDL..."
+pnpm exec prisma migrate reset --force --skip-seed
+
+echo ""
+echo "[4/4] Nạp lại dữ liệu mẫu ban đầu..."
 pnpm db:seed
 
 echo ""

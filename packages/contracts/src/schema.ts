@@ -888,6 +888,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/owner/vehicles/{id}/calendar-blocks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['OwnerVehiclesController_getBlocks'];
+    put?: never;
+    post: operations['OwnerVehiclesController_createBlock'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/owner/vehicles/{id}/calendar-blocks/{blockId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations['OwnerVehiclesController_releaseBlock'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -920,13 +952,13 @@ export interface components {
        */
       kycStatus: 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED';
       /**
-       * @description Danh sách năng lực (Capability Model): RENTER, OWNER
+       * @description Danh sách năng lực: RENTER, OWNER và ADMIN khi được cấp quyền
        * @example [
        *       "RENTER",
        *       "OWNER"
        *     ]
        */
-      capabilities: unknown[][];
+      capabilities: string[];
     };
     AuthResponseDto: {
       /** @description Thông tin tài khoản người dùng */
@@ -2226,6 +2258,11 @@ export interface components {
       totalReviews: number;
       /** @description Danh sách đánh giá */
       reviews: components['schemas']['ReviewResponseDto'][];
+    };
+    CalendarBlockDto: {
+      startAt: string;
+      endAt: string;
+      reason?: string;
     };
   };
   responses: never;
@@ -3931,6 +3968,68 @@ export interface operations {
       };
       /** @description Không tìm thấy xe */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OwnerVehiclesController_getBlocks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OwnerVehiclesController_createBlock: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CalendarBlockDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OwnerVehiclesController_releaseBlock: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        blockId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

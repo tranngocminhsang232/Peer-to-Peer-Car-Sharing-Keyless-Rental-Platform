@@ -28,6 +28,7 @@ describe('Security Audit & Access Control Matrix (e2e) - G5-05', () => {
   let testVehicleId: string;
   let testBookingId: string;
   let driverLicenseMediaId: string;
+  let createdDriverLicenseId: string | undefined;
 
   before(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -107,6 +108,23 @@ describe('Security Audit & Access Control Matrix (e2e) - G5-05', () => {
     assert.ok(vehicle, 'Must have a published vehicle for owner1');
     testVehicleId = vehicle.id;
 
+    // This suite must also work without the KYC suite leaving data behind.
+    const existingLicense = await prisma.driverLicense.findUnique({ where: { userId: renter1Id } });
+    if (!existingLicense) {
+      const license = await prisma.driverLicense.create({
+        data: {
+          userId: renter1Id,
+          licenseNumber: '123456789012',
+          fullName: 'SECURITY TEST RENTER',
+          dateOfBirth: new Date('1995-05-15'),
+          licenseClass: 'B2',
+          expiryDate: new Date(Date.now() + 730 * 24 * 60 * 60 * 1000),
+          status: 'VERIFIED',
+        },
+      });
+      createdDriverLicenseId = license.id;
+    }
+
     // Create a confidential Driver License MediaObject for renter1
     const dlMedia = await prisma.mediaObject.create({
       data: {
@@ -125,6 +143,9 @@ describe('Security Audit & Access Control Matrix (e2e) - G5-05', () => {
   });
 
   after(async () => {
+    if (createdDriverLicenseId) {
+      await prisma.driverLicense.deleteMany({ where: { id: createdDriverLicenseId } });
+    }
     if (driverLicenseMediaId) {
       await prisma.mediaObject.deleteMany({ where: { id: driverLicenseMediaId } }).catch(() => {});
     }

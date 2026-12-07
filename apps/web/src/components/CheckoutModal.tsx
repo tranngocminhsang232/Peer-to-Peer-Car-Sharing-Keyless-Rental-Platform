@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
+import { formatDate } from '../lib/format-date';
 import {
   createBookingApi,
   createPaymentIntentApi,
@@ -227,7 +228,7 @@ export function CheckoutModal({
                         Nhận xe
                       </span>
                       <span className="font-semibold text-slate-800">
-                        {startAt ? new Date(startAt).toLocaleDateString('vi-VN') : '---'}
+                        {formatDate(startAt, '---')}
                       </span>
                     </div>
                     <div>
@@ -235,7 +236,7 @@ export function CheckoutModal({
                         Trả xe
                       </span>
                       <span className="font-semibold text-slate-800">
-                        {endAt ? new Date(endAt).toLocaleDateString('vi-VN') : '---'}
+                        {formatDate(endAt, '---')}
                       </span>
                     </div>
                   </div>

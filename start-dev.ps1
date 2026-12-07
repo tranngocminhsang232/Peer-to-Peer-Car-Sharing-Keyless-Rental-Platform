@@ -18,8 +18,24 @@ if (!(Test-Path -LiteralPath 'node_modules/.bin/prisma.cmd')) {
     pnpm install --frozen-lockfile
     if ($LASTEXITCODE -ne 0) { exit 1 }
 }
+
+# Giai phong port cu (3000, 4000, 5555) truoc khi prisma generate de tranh loi khoa file EPERM tren Windows
+Write-Host "[0/5] Giai phong tien trinh cu (neu co) va chuan bi Prisma Client / Contracts..." -ForegroundColor Yellow
+Get-NetTCPConnection -LocalPort 3000,4000,5555 -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+    Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+}
+Start-Sleep -Seconds 1
+
 pnpm run dev:prepare
-if ($LASTEXITCODE -ne 0) { exit 1 }
+if ($LASTEXITCODE -ne 0) {
+    if (Test-Path -LiteralPath 'node_modules/.prisma/client/index.d.ts') {
+        Write-Host "  [!] Canh bao: prisma generate bi khoa file tam thoi, thu build @carsharing/contracts..." -ForegroundColor Yellow
+        pnpm --filter @carsharing/contracts build
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+    } else {
+        exit 1
+    }
+}
 
 # 1. Kiem tra DB
 $dbType = (& node tools/detect-db.mjs).Trim()
@@ -41,8 +57,7 @@ if ($dbType -eq "CLOUD") {
 }
 
 # 2. Dong bo schema
-Write-Host "[3/5] Dong bo schema co so du lieu & Sinh Prisma Client..." -ForegroundColor Yellow
-pnpm exec prisma generate
+Write-Host "[3/5] Dong bo schema co so du lieu..." -ForegroundColor Yellow
 pnpm exec prisma migrate deploy
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  -> Dang thu ket noi lai CSDL Cloud..." -ForegroundColor Yellow

@@ -72,6 +72,7 @@ async function main() {
   const usersData = [
     {
       id: DEMO_IDS.USERS.ADMIN,
+      isAdmin: true,
       name: 'Quản trị viên',
       emailNormalized: 'admin@carsharing.local',
       phone: '0909999999',

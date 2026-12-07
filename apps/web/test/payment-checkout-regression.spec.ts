@@ -381,3 +381,40 @@ test('owner sees an ongoing legacy trip without payment records and its calendar
   await expect(page.getByTestId(`owner-booking-card-${legacy.id}`)).toBeVisible();
   await page.close();
 });
+
+test('owner manages personal busy calendar in the browser', async () => {
+  const page = await ownerContext.newPage();
+  await page.goto((process.env.UI_BASE_URL || 'http://localhost:3000') + '/owner/vehicles');
+  await page.getByRole('button', { name: 'Quản lý lịch bận' }).click();
+  const start = new Date(Date.now() + 150 * 86400000);
+  const end = new Date(start.getTime() + 86400000);
+  const local = (value: Date) =>
+    new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  await page.locator('input[name=start]').fill(local(start));
+  await page.locator('input[name=end]').fill(local(end));
+  await page.locator('input[name=reason]').fill('Bảo dưỡng kiểm thử');
+  await page.getByRole('button', { name: 'Chặn lịch', exact: true }).click();
+  await expect(page.getByText('Bảo dưỡng kiểm thử', { exact: true })).toBeVisible();
+  const blocked = await prisma.vehicleCalendar.count({
+    where: { vehicleId, kind: 'OWNER_BLOCK', releasedAt: null },
+  });
+  expect(blocked).toBe(1);
+  await page.getByRole('button', { name: 'Gỡ lịch bận' }).click();
+  await expect(page.getByText('Chưa có lịch bận.', { exact: true })).toBeVisible();
+  await page.close();
+});
+test('ordinary users cannot list or approve KYC through HTTP even with a valid session', async () => {
+  const token = (await (await ownerContext.request.get(api + '/api/v1/auth/csrf')).json()).data
+    .csrfToken;
+  const listing = await ownerContext.request.get(api + '/api/v1/users/admin/driver-licenses');
+  expect(listing.status()).toBe(403);
+  const approval = await ownerContext.request.post(
+    api + '/api/v1/users/' + renterId + '/driver-license/verify',
+    {
+      headers: { 'x-csrf-token': token },
+      data: { status: 'VERIFIED' },
+    },
+  );
+  expect(approval.status()).toBe(403);
+  expect((await approval.json()).error.code).toBe('ADMIN_REQUIRED');
+});

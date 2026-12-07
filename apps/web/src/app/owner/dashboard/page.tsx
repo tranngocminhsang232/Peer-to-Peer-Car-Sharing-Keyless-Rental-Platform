@@ -4,6 +4,7 @@ import { Icon } from '../../../components/Icon';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
+import { formatDateTime } from '../../../lib/format-date';
 import {
   fetchBookingsApi,
   fetchOwnerVehicles,
@@ -25,17 +26,7 @@ export default function HostDashboardPage() {
     return `${new Intl.NumberFormat('vi-VN').format(val)} ₫`;
   };
 
-  const formatDate = (isoStr?: string) => {
-    if (!isoStr) return '';
-    const d = new Date(isoStr);
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
+  const formatDate = (isoStr?: string) => formatDateTime(isoStr);
 
   const loadDashboardData = useCallback(async () => {
     if (!user) return;

@@ -6,6 +6,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { closeBookingResources } from '../payments/booking-closure';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -456,11 +457,17 @@ export class BookingsService {
       });
     }
 
+    if (booking.requestExpiresAt && booking.requestExpiresAt <= new Date()) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: 'Đã hết thời gian duyệt yêu cầu.',
+      });
+    }
     await this.requireBookingPayment(bookingId);
 
     return await this.prisma.$transaction(async (tx) => {
       const updated = await tx.booking.update({
-        where: { id: bookingId, version: booking.version },
+        where: { id: bookingId, version: booking.version, requestExpiresAt: { gt: new Date() } },
         data: {
           status: 'APPROVED',
           version: { increment: 1 },
@@ -585,6 +592,7 @@ export class BookingsService {
         },
       });
 
+      await closeBookingResources(tx, bookingId, booking.renterId);
       return this.formatBookingResponse(updated, actorId);
     });
   }
@@ -691,6 +699,7 @@ export class BookingsService {
         });
       }
 
+      await closeBookingResources(tx, bookingId, booking.renterId);
       return this.formatBookingResponse(updated, actorId);
     });
   }

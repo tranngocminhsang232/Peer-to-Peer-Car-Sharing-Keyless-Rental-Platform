@@ -26,6 +26,7 @@ import {
   SubmitDriverLicenseDto,
   VerifyDriverLicenseDto,
 } from './dto/submit-license.dto';
+import { AdminGuard } from '../auth/guards/admin.guard';
 import { UsersService } from './users.service';
 
 @ApiTags('Users')
@@ -51,7 +52,7 @@ export class UsersController {
   }
 
   @Get('admin/driver-licenses')
-  @UseGuards(SessionGuard)
+  @UseGuards(SessionGuard, AdminGuard)
   @ApiOperation({ summary: 'Lấy danh sách tất cả hồ sơ giấy phép lái xe (Admin)' })
   @ApiQuery({ name: 'status', required: false, enum: ['PENDING', 'VERIFIED', 'REJECTED'] })
   @ApiResponse({
@@ -88,7 +89,7 @@ export class UsersController {
   }
 
   @Post(':id/driver-license/verify')
-  @UseGuards(SessionGuard, CsrfGuard)
+  @UseGuards(SessionGuard, CsrfGuard, AdminGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Duyệt hoặc từ chối giấy phép lái xe (Admin / Mock Verification)' })
   @ApiParam({ name: 'id', description: 'ID người dùng cần duyệt GPLX' })

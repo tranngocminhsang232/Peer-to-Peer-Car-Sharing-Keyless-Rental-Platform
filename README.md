@@ -29,7 +29,7 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
    - Phiên bảo mật Cookie `HttpOnly`, phòng thủ CSRF Token gắn phiên (`X-CSRF-Token`).
    - Một tài khoản duy nhất có thể vừa thuê xe (Renter) vừa cho thuê xe của mình (Owner).
 2. **Xác thực Bằng lái xe (KYC GPLX Flow):**
-   - Định dạng chuẩn 12 số của Bộ GTVT, kiểm tra độ tuổi $\ge 18$, hạn bằng lái $\ge 30$ ngày.
+   - Định dạng chuẩn 12 số của Bộ GTVT, kiểm tra độ tuổi $18 \le tuổi \le 70$, hạn bằng lái $\ge 30$ ngày.
    - Guard `KycVerifiedGuard` bảo vệ chốt chặn đặt xe, yêu cầu xác thực bằng lái trước khi thuê.
 3. **Quản lý Phương tiện Dành cho Chủ xe (Owner Dashboard & Fleet):**
    - Đăng ký xe mới, tải ảnh xe, định giá theo ngày.
