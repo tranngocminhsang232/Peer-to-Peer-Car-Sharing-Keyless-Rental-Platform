@@ -66,6 +66,16 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
 
 Dự án đã tích hợp sẵn các bộ kịch bản tự động hóa cho tất cả các hệ điều hành:
 
+Trước lần chạy đầu tiên, tạo `.env` từ `.env.example` và kiểm tra các giá trị cấu hình.
+Trên macOS/Linux:
+
+```bash
+cp .env.example .env
+```
+
+Trên Windows, sao chép `.env.example` thành `.env` bằng File Explorer hoặc lệnh
+`copy .env.example .env` trong Command Prompt.
+
 ### 🪟 Dành cho Windows:
 
 Lần đầu, sao chép `.env.example` thành `.env`, kiểm tra cấu hình local và mở Docker Desktop. Sau đó nhấp đúp:
@@ -99,6 +109,95 @@ chmod +x start-dev.sh stop-dev.sh start-studio.sh reset-db.sh
 ./reset-db.sh
 ```
 
+`start-dev.sh` áp dụng migrations nhưng không tự nạp dữ liệu mẫu. Với CSDL mới,
+chạy `pnpm db:seed` tại thư mục gốc trước khi sử dụng các tài khoản demo. Chỉ dùng
+`reset-db.sh` khi muốn xóa và tạo lại schema trước khi seed. Thông báo thành công
+của launcher xuất hiện sau khi kiểm tra health, danh sách xe và CSRF qua frontend.
+
+### Phát hiện cơ sở dữ liệu local và remote
+
+Các script `start-dev`, `start-studio` và `reset-db` trên Windows, macOS và Linux
+dùng chung `tools/detect-db.mjs`. Công cụ đọc `.env` tại thư mục gốc dự án,
+mở rộng tham chiếu `${TEN_BIEN}` hoặc `$TEN_BIEN`, rồi kiểm tra hostname của
+`DATABASE_URL`. Biến đã được export trong môi trường chạy được ưu tiên hơn giá trị
+trong `.env`.
+
+Ví dụ sau được nhận diện là `LOCAL`:
+
+```dotenv
+POSTGRES_HOST=localhost
+DATABASE_URL="postgresql://carsharing:carsharing_local_password@${POSTGRES_HOST}:5433/carsharing_dev?schema=public"
+```
+
+Hostname `localhost`, `127.0.0.1` và `[::1]` được phân loại `LOCAL` để script
+khởi động Docker. Hostname khác được phân loại `CLOUD` để bỏ qua bước khởi động
+Docker local. Nhãn `CLOUD` cũng bao gồm PostgreSQL trên máy khác trong mạng LAN.
+Phân loại này chỉ quyết định luồng khởi động, không kiểm tra kết nối hay xác nhận
+dịch vụ lưu trữ S3 đã sẵn sàng.
+
+Trước đây, script kiểm tra chuỗi URL khi `${POSTGRES_HOST}` chưa được mở rộng.
+Vì chuỗi này không chứa chữ `localhost`, cấu hình mẫu local bị nhận diện nhầm
+thành `CLOUD`. Công cụ hiện kiểm tra hostname sau khi mở rộng biến, nên chữ
+`localhost` trong mật khẩu hoặc query cũng không làm sai kết quả.
+
+Nếu thiếu URL, URL sai định dạng, hoặc biến tham chiếu bị thiếu hay tham chiếu
+vòng, script dừng với thông báo lỗi. Kiểm tra lại `DATABASE_URL` và các biến liên
+quan trong `.env`. Công cụ không thực thi nội dung `.env` như lệnh shell và không
+in URL hoặc mật khẩu ra thông báo lỗi.
+
+Có thể kiểm tra độc lập mà không cần Docker hay kết nối cơ sở dữ liệu:
+
+```bash
+node tools/detect-db.mjs
+node tools/detect-db.test.mjs
+```
+
+### Kiểm tra quyền truy cập Docker trên macOS/Linux
+
+Các script `.sh` kiểm tra Docker bằng `bash tools/require-docker.sh` trước khi
+khởi động container local. Nếu Docker CLI chưa được cài, tài khoản không có quyền
+truy cập socket, hoặc endpoint không kết nối được, script dừng và hiển thị lỗi gốc.
+Lỗi quyền truy cập không kích hoạt vòng lặp chờ daemon.
+
+```bash
+docker info
+# Nếu báo permission denied, so sánh với kết quả chạy có quyền quản trị:
+sudo docker info
+# Kiểm tra các tình huống lỗi bằng Docker CLI giả lập:
+bash tools/require-docker.test.sh
+```
+
+Nếu `sudo docker info` thành công nhưng `docker info` thất bại, cần xử lý quyền
+truy cập Docker của tài khoản hiện tại. Trên Linux dùng Docker Engine hệ thống,
+kiểm tra dịch vụ bằng `systemctl is-active docker` và khởi động khi cần bằng
+`sudo systemctl start docker`. Với Docker rootless, Docker Desktop hoặc Docker
+remote, kiểm tra thêm `docker context show` và `DOCKER_HOST` để xác định endpoint
+đang dùng. Trên macOS, script vẫn tự mở Docker Desktop và chờ tối đa 60 giây khi
+Docker CLI báo không kết nối được daemon.
+
+Nếu chạy toàn bộ launcher bằng `sudo` và dùng Node.js qua `nvm`, chọn Node.js
+`>= 24.15.0` trước, rồi truyền PATH hiện tại vào môi trường quản trị:
+
+```bash
+nvm install 24
+nvm use 24
+node --version
+sudo env "PATH=$PATH" node --version
+sudo env "PATH=$PATH" ./start-dev.sh
+```
+
+Hai lệnh kiểm tra phiên bản phải dùng cùng Node.js đáp ứng yêu cầu dự án.
+Lệnh `sudo ./start-dev.sh` có thể chọn Node.js hệ thống cũ hơn, khiến pnpm lỗi
+`No such built-in module: node:sqlite`. Khi chạy launcher bằng sudo, các tiến trình
+ứng dụng chạy với quyền quản trị và file được tạo có thể thuộc root.
+
+Các launcher `.sh` kiểm tra phiên bản Node.js theo `engines.node` trong
+`package.json` ngay khi bắt đầu. Nếu phiên bản quá cũ, script dừng trước bước
+Docker, pnpm và thay đổi CSDL, đồng thời hiển thị phiên bản và đường dẫn Node.js
+đang dùng. Khi chạy qua sudo, thông báo cũng giải thích cách giữ PATH của nvm.
+Kiểm tra riêng bằng `node tools/require-node.mjs` và chạy kiểm thử bằng
+`node tools/require-node.test.mjs`.
+
 ---
 
 ## 💻 Hướng Dẫn Khởi Chạy Thủ Công (Terminal)
@@ -116,6 +215,9 @@ Tạo `.env` từ `.env.example` (`Copy-Item .env.example .env` trong PowerShell
 ```bash
 # Cài đặt toàn bộ dependencies cho monorepo
 pnpm install
+
+# Sinh Prisma Client và build contracts dùng chung trước khi chạy ứng dụng
+pnpm run dev:prepare
 
 # Khởi động cơ sở dữ liệu PostgreSQL (port 5433) và MinIO S3 (port 9000/9001)
 docker compose -f infra/compose.yaml up -d

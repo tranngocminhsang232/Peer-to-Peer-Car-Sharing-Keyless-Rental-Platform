@@ -8,6 +8,12 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "[!] Không tìm thấy Node.js. Hãy cài phiên bản đáp ứng engines.node trong package.json." >&2
+  exit 1
+fi
+node tools/require-node.mjs
+
 echo "=============================================================================="
 echo "      CAR SHARING VÀ KEYLESS RENTAL PLATFORM - TRÌNH KHỞI ĐỘNG TỰ ĐỘNG"
 echo "=============================================================================="
@@ -23,7 +29,7 @@ if [ ! -d "node_modules" ]; then
 fi
 
 # 1. Kiểm tra loại cơ sở dữ liệu (Cloud Neon hay Local Docker)
-DB_TYPE=$(node -e "const fs = require('fs'); const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : ''; const m = env.match(/DATABASE_URL=[\"']?([^\"'\r\n]+)/); const url = m ? m[1] : ''; const isCloud = url.includes('neon.tech') || url.includes('supabase') || (!url.includes('localhost') && !url.includes('127.0.0.1') && url.length > 0); console.log(isCloud ? 'CLOUD' : 'LOCAL');")
+DB_TYPE=$(node tools/detect-db.mjs)
 
 if [ "$DB_TYPE" = "CLOUD" ]; then
   echo "[1/5] Phát hiện Cơ sở dữ liệu Cloud Neon (không cần Docker local)..."
@@ -31,25 +37,7 @@ if [ "$DB_TYPE" = "CLOUD" ]; then
   echo ""
 else
   echo "[1/5] Kiểm tra trạng thái Docker Engine..."
-  if ! docker info >/dev/null 2>&1; then
-    echo "  -> Docker daemon chưa chạy."
-    if [[ "$OSTYPE" == "darwin"* ]] && [ -d "/Applications/Docker.app" ]; then
-      echo "  -> Đang khởi động Docker Desktop trên macOS..."
-      open -a Docker
-    fi
-    echo "  -> Đang chờ Docker Engine sẵn sàng (tối đa 60s)..."
-    wait_count=0
-    while ! docker info >/dev/null 2>&1; do
-      sleep 2
-      wait_count=$((wait_count + 1))
-      if [ $wait_count -ge 30 ]; then
-        echo ""
-        echo "  [!] Docker chưa sẵn sàng sau 60s."
-        echo "      Vui lòng bật Docker Desktop/Daemon thủ công rồi chạy lại script."
-        exit 1
-      fi
-    done
-  fi
+  bash tools/require-docker.sh
   echo "  [OK] Docker Engine đã sẵn sàng!"
   echo ""
 
@@ -89,29 +77,28 @@ echo ""
 echo "[5/5] Khởi động Backend API (Port 4000) và Web Frontend (Port 3000)..."
 (
   node tools/wait-dev-ready.mjs || exit 1
+  echo "=============================================================================="
+  echo "[THÀNH CÔNG] Backend, Frontend và kết nối CSDL đã sẵn sàng!"
+  echo ""
+  echo "  * Giao diện Web (Frontend) : http://localhost:3000"
+  echo "  * Cơ sở dữ liệu / API      : http://localhost:4000/api/v1"
+  echo "  * Tài khoản Demo sau khi chạy pnpm db:seed:"
+  echo "      - Quản trị viên (Admin): admin@carsharing.local / DemoPassword123!"
+  echo "      - Người thuê (Renter)  : renter1@carsharing.local / DemoPassword123!"
+  echo "      - Chủ xe (Host 1)      : owner1@carsharing.local / DemoPassword123!"
+  echo "      - Chủ xe (Host 2)      : owner2@carsharing.local / DemoPassword123!"
+  echo ""
+  echo "  (Nhấn nút Đăng nhập nhanh trên giao diện Web để vào ngay không cần gõ mật khẩu)"
+  echo ""
+  echo "  * Để dừng hệ thống: Nhấn Ctrl + C hoặc chạy ./stop-dev.sh"
+  echo "  * Để xem CSDL qua web: Chạy ./start-studio.sh"
+  echo "=============================================================================="
+  echo ""
   if [[ "$OSTYPE" == "darwin"* ]]; then
     open http://localhost:3000
   elif command -v xdg-open >/dev/null 2>&1; then
     xdg-open http://localhost:3000
   fi
 ) &
-
-echo "=============================================================================="
-echo "[THÀNH CÔNG] Toàn bộ hệ thống đang được khởi chạy!"
-echo ""
-echo "  * Giao diện Web (Frontend) : http://localhost:3000"
-echo "  * Cơ sở dữ liệu / API      : http://localhost:4000/api/v1"
-echo "  * Tài khoản Demo có sẵn:"
-echo "      - Quản trị viên (Admin): admin@carsharing.local / DemoPassword123!"
-echo "      - Người thuê (Renter)  : renter1@carsharing.local / DemoPassword123!"
-echo "      - Chủ xe (Host 1)      : owner1@carsharing.local / DemoPassword123!"
-echo "      - Chủ xe (Host 2)      : owner2@carsharing.local / DemoPassword123!"
-echo ""
-echo "  (Nhấn nút Đăng nhập nhanh trên giao diện Web để vào ngay không cần gõ mật khẩu)"
-echo ""
-echo "  * Để dừng hệ thống: Nhấn Ctrl + C hoặc chạy ./stop-dev.sh"
-echo "  * Để xem CSDL qua web: Chạy ./start-studio.sh"
-echo "=============================================================================="
-echo ""
 
 pnpm run dev

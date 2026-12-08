@@ -32,8 +32,12 @@ if not exist "node_modules\.bin\prisma.cmd" (
 )
 
 :: 1. Kiem tra loai co so du lieu (Cloud Neon hay Local Docker)
-set "DB_TYPE=LOCAL"
+set "DB_TYPE="
 for /f %%i in ('node tools/detect-db.mjs') do set DB_TYPE=%%i
+if not defined DB_TYPE (
+    echo [!] Khong the xac dinh CSDL. Kiem tra DATABASE_URL trong .env.
+    exit /b 1
+)
 
 if "%DB_TYPE%"=="CLOUD" (
     echo.

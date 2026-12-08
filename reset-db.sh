@@ -8,6 +8,12 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "[!] Không tìm thấy Node.js. Hãy cài phiên bản đáp ứng engines.node trong package.json." >&2
+  exit 1
+fi
+node tools/require-node.mjs
+
 echo "=============================================================================="
 echo "      KHÔI PHỤC DỮ LIỆU MẪU BAN ĐẦU - RESET VÀ SEED DATABASE"
 echo "=============================================================================="
@@ -21,7 +27,7 @@ if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
   exit 0
 fi
 
-DB_TYPE=$(node -e "const fs = require('fs'); const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : ''; const m = env.match(/DATABASE_URL=[\"']?([^\"'\r\n]+)/); const url = m ? m[1] : ''; const isCloud = url.includes('neon.tech') || url.includes('supabase') || (!url.includes('localhost') && !url.includes('127.0.0.1') && url.length > 0); console.log(isCloud ? 'CLOUD' : 'LOCAL');")
+DB_TYPE=$(node tools/detect-db.mjs)
 
 if [ "$DB_TYPE" = "CLOUD" ]; then
   echo ""
@@ -30,7 +36,8 @@ if [ "$DB_TYPE" = "CLOUD" ]; then
 else
   echo ""
   echo "[1/3] Kiểm tra Docker Containers..."
-  docker compose -f infra/compose.yaml up -d postgres >/dev/null 2>&1
+  bash tools/require-docker.sh
+  docker compose -f infra/compose.yaml up -d postgres
   echo "  -> Đang chờ PostgreSQL trên port 5433..."
   until node -e 'require("net").createConnection(5433, "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' 2>/dev/null; do
     sleep 1

@@ -8,12 +8,18 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "[!] Không tìm thấy Node.js. Hãy cài phiên bản đáp ứng engines.node trong package.json." >&2
+  exit 1
+fi
+node tools/require-node.mjs
+
 echo "=============================================================================="
 echo "      PRISMA STUDIO - GIAO DIỆN QUẢN TRỊ CƠ SỞ DỮ LIỆU (POSTGRESQL)"
 echo "=============================================================================="
 echo ""
 
-DB_TYPE=$(node -e "const fs = require('fs'); const env = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : ''; const m = env.match(/DATABASE_URL=[\"']?([^\"'\r\n]+)/); const url = m ? m[1] : ''; const isCloud = url.includes('neon.tech') || url.includes('supabase') || (!url.includes('localhost') && !url.includes('127.0.0.1') && url.length > 0); console.log(isCloud ? 'CLOUD' : 'LOCAL');")
+DB_TYPE=$(node tools/detect-db.mjs)
 
 if [ "$DB_TYPE" = "CLOUD" ]; then
   echo "[1/3] Phát hiện Cơ sở dữ liệu Cloud Neon (không cần Docker local)..."
@@ -21,22 +27,7 @@ if [ "$DB_TYPE" = "CLOUD" ]; then
   echo ""
 else
   echo "[1/3] Kiểm tra Docker Engine..."
-  if ! docker info >/dev/null 2>&1; then
-    echo "  -> Docker daemon chưa chạy."
-    if [[ "$OSTYPE" == "darwin"* ]] && [ -d "/Applications/Docker.app" ]; then
-      open -a Docker
-    fi
-    echo "  -> Đang chờ Docker Engine sẵn sàng..."
-    wait_count=0
-    while ! docker info >/dev/null 2>&1; do
-      sleep 2
-      wait_count=$((wait_count + 1))
-      if [ $wait_count -ge 30 ]; then
-        echo "  [!] Docker chưa sẵn sàng sau 60s."
-        exit 1
-      fi
-    done
-  fi
+  bash tools/require-docker.sh
   echo "  [OK] Docker Engine đã sẵn sàng!"
   echo ""
 
