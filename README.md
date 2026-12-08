@@ -25,7 +25,7 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
 ## 🚀 Các Tính Năng Chính Của Hệ Thống
 
 1. **Xác thực & Năng lực kép (Capability Model):**
-   - Đăng nhập Email/Mật khẩu; Google OIDC đã thay mock bằng code exchange/token verification, chờ cấu hình và nghiệm thu live theo GOOGLE_OAUTH_SETUP.md.
+   - Đăng ký/đăng nhập Email/Mật khẩu; Google OIDC cần cấu hình client và kiểm tra live theo [hướng dẫn Google OAuth](docs/setup/google-oauth.md).
    - Phiên bảo mật Cookie `HttpOnly`, phòng thủ CSRF Token gắn phiên (`X-CSRF-Token`).
    - Một tài khoản duy nhất có thể vừa thuê xe (Renter) vừa cho thuê xe của mình (Owner).
 2. **Xác thực Bằng lái xe (KYC GPLX Flow):**
@@ -37,7 +37,7 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
    - Quản lý lịch xe: Chặn lịch bảo dưỡng / bận cá nhân (`OWNER_BLOCK`), chống xung đột lịch.
 4. **Tìm kiếm & Lọc xe Thông minh:**
    - Lọc theo thành phố, khoảng thời gian thuê, loại xe (Sedan, SUV, Crossover...), hộp số (Tự động/Số sàn), số chỗ ngồi và các tiện nghi (GPS, Camera hành trình, Ghế trẻ em...).
-   - Sắp xếp theo giá, độ phổ biến, điểm đánh giá trung bình.
+   - Sắp xếp theo giá, độ phổ biến hoặc điểm trung bình từ review của các chuyến COMPLETED. Sắp xếp rating thực hiện trước phân trang; xe chưa có review đứng sau xe đã được đánh giá. Khi bằng điểm, ưu tiên số review rồi ngày tạo và ID để thứ tự ổn định.
 5. **Động cơ Tính giá & Voucher Khuyến mãi:**
    - Báo giá thời gian thực (`POST /pricing/quote`).
    - Tự động cộng phụ phí cao điểm cuối tuần (10%), hỗ trợ 3 gói bảo hiểm (Basic, Standard, Premium).
@@ -48,8 +48,8 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
    - Hỗ trợ cơ chế Idempotency với `Idempotency-Key` và SHA-256 request hash chống trùng lặp đơn.
    - Quy trình duyệt / từ chối / hủy đơn chặt chẽ có audit log.
 7. **Cổng thanh toán Mô phỏng (Payment Gateway Sandbox & Escrow):**
-   - Hỗ trợ thanh toán tiền thuê (`RENTAL_FEE`) và tiền đặt cọc (`DEPOSIT`).
-   - Giữ cọc an toàn (Escrow) trong suốt thời gian chuyến đi diễn ra.
+   - Luồng web tạo `FULL_PAYMENT` gồm tiền thuê, phí và cọc; API cũng hỗ trợ `RENTAL_FEE` và `DEPOSIT`.
+   - Thanh toán và hoàn cọc là Sandbox, chưa đối soát ngân hàng thật. Giả lập yêu cầu đúng renter, session và CSRF; bị tắt khi `NODE_ENV=production`.
 8. **Bàn giao & Nhận xe Tự phục vụ (Keyless Remote Control):**
    - Checklist kiểm tra xe trước chuyến (Check-in Inspection): Chụp ảnh 4 góc xe, ghi nhận số ODO và lượng nhiên liệu/pin.
    - Điều khiển mở khóa / khóa xe từ xa (Keyless Remote) dành riêng cho người thuê trong khung giờ đặt.
@@ -58,7 +58,7 @@ Hệ thống được thiết kế theo kiến trúc **Monorepo** với đầy �
    - Chủ xe kiểm tra tình trạng xe, đề xuất cấn trừ phụ phí xăng / hư hại (nếu có) và hoàn cọc tự động cho khách.
 10. **Đánh giá Hai chiều & Bảng Thống kê (Two-Way Reviews & Dashboard):**
     - Khách thuê đánh giá chất lượng xe & chủ xe; Chủ xe đánh giá ý thức của người thuê.
-    - Dashboard chủ xe thống kê doanh thu, tỷ lệ lấp đầy lịch và tổng số lượt thuê.
+    - Dashboard chủ xe hiển thị doanh thu từ chuyến hoàn tất, doanh thu dự kiến, số chuyến và tỷ lệ phê duyệt yêu cầu đã xử lý. Chưa có phép tính tỷ lệ lấp đầy lịch.
 
 ---
 
@@ -68,18 +68,24 @@ Dự án đã tích hợp sẵn các bộ kịch bản tự động hóa cho t�
 
 ### 🪟 Dành cho Windows:
 
-Nhấp đúp chuột để chạy trực tiếp:
+Lần đầu, sao chép `.env.example` thành `.env`, kiểm tra cấu hình local và mở Docker Desktop. Sau đó nhấp đúp:
 
 - **`start-dev.bat`**: Tự động kiểm tra Docker Desktop, khởi động PostgreSQL & MinIO, đồng bộ CSDL, chạy Backend + Frontend và tự động mở trình duyệt tại `http://localhost:3000`.
 - **`stop-dev.bat`**: Dừng an toàn toàn bộ Backend, Frontend và Docker containers.
 - **`start-studio.bat`**: Mở giao diện đồ họa quản trị CSDL (Prisma Studio) tại `http://localhost:5555`.
-- **`reset-db.bat`**: Khôi phục CSDL về trạng thái dữ liệu mẫu ban đầu (4 tài khoản Demo, 13 xe).
+- **`reset-db.bat`**: Khôi phục CSDL về dữ liệu mẫu ban đầu (5 tài khoản, gồm Admin, và 13 xe); chỉ dùng trên database demo.
 
 ### 🍎 Dành cho macOS & 🐧 Linux:
 
 Mở Terminal tại thư mục dự án và thực thi lệnh (các file đã được cấp sẵn quyền thực thi `chmod +x`):
 
 ```bash
+# Tạo cấu hình local và kiểm tra các giá trị trước khi chạy
+cp .env.example .env
+
+# Đảm bảo script có quyền thực thi sau khi giải nén
+chmod +x start-dev.sh stop-dev.sh start-studio.sh reset-db.sh
+
 # Khởi động toàn bộ hệ thống (Docker, CSDL, Backend, Frontend & mở trình duyệt)
 ./start-dev.sh
 
@@ -105,6 +111,8 @@ Mở Terminal tại thư mục dự án và thực thi lệnh (các file đã đ
 
 ### 2. Cài đặt và chuẩn bị
 
+Tạo `.env` từ `.env.example` (`Copy-Item .env.example .env` trong PowerShell hoặc `cp .env.example .env` trên macOS/Linux). Kiểm tra `DATABASE_URL`, `S3_*` và khóa JWT. Không commit `.env`; Google OAuth là tùy chọn và cần client riêng.
+
 ```bash
 # Cài đặt toàn bộ dependencies cho monorepo
 pnpm install
@@ -115,6 +123,9 @@ docker compose -f infra/compose.yaml up -d
 # Đồng bộ schema CSDL và nạp dữ liệu mẫu ban đầu
 pnpm exec prisma migrate deploy
 pnpm db:seed
+
+# Sinh Prisma Client và build package contract trước khi chạy ứng dụng
+pnpm dev:prepare
 ```
 
 ### 3. Khởi chạy ứng dụng
@@ -132,7 +143,7 @@ pnpm --filter @carsharing/web run dev        # Web Frontend tại http://localho
 
 ## 🔑 Tài Khoản Thử Nghiệm Có Sẵn (Demo Accounts)
 
-Hệ thống đã chuẩn bị sẵn 4 tài khoản thử nghiệm với mật khẩu chung là `DemoPassword123!` (hoặc sử dụng nút **Đăng nhập nhanh 1-click** ngay trên giao diện Web):
+Hệ thống có 5 tài khoản thử nghiệm với mật khẩu chung `DemoPassword123!`. Các tài khoản demo không dùng cho production:
 
 | Vai trò thử nghiệm        | Họ và tên | Email đăng nhập            | Trạng thái KYC            |
 | :------------------------ | :-------- | :------------------------- | :------------------------ |
@@ -140,6 +151,7 @@ Hệ thống đã chuẩn bị sẵn 4 tài khoản thử nghiệm với mật k
 | **Khách thuê 2 (Renter)** | Thuê 2    | `renter2@carsharing.local` | Chưa xác thực (NONE)      |
 | **Chủ xe 1 (Owner)**      | Chủ 1     | `owner1@carsharing.local`  | Đã xác thực (Sở hữu 6 xe) |
 | **Chủ xe 2 (Owner)**      | Chủ 2     | `owner2@carsharing.local`  | Đã xác thực (Sở hữu 6 xe) |
+| **Quản trị viên**        | Admin     | `admin@carsharing.local`   | Có quyền duyệt KYC       |
 
 ---
 
@@ -157,4 +169,22 @@ pnpm run test:smoke
 
 # Kiểm tra an ninh (phòng thủ CSRF, HttpOnly cookies, phân quyền truy cập)
 pnpm run test:security
+
+# Đo coverage backend; yêu cầu tối thiểu 60% dòng trong phạm vi đo
+pnpm --filter @carsharing/api run test:coverage
 ```
+
+Các bộ integration/E2E có thao tác dọn dữ liệu: cấu hình database và bucket riêng cho kiểm thử, không chạy trên database đang sử dụng. Phạm vi và bằng chứng đo nằm trong [tài liệu kiểm thử](docs/testing/README.md).
+
+## API contract
+
+Contract OpenAPI 3.1 được lưu ở `packages/contracts/openapi.json` và `openapi.yaml`; kiểu dùng chung nằm trong `src/schema.ts`. Swagger live tại `http://localhost:4000/api/v1/docs`.
+
+```bash
+pnpm export:openapi
+pnpm validate:openapi
+pnpm --filter @carsharing/contracts generate
+pnpm --filter @carsharing/contracts build
+```
+
+Lệnh export biên dịch source hiện tại trước khi xuất và chuyển schema nullable/bounds sang JSON Schema của OpenAPI 3.1. Các lệnh không thay đổi hợp đồng dữ liệu HTTP hoặc công thức giá.

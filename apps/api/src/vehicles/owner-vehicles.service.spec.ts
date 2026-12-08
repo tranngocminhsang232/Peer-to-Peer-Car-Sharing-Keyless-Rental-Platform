@@ -12,6 +12,131 @@ import { OwnerVehiclesService } from './owner-vehicles.service';
 import { CreateVehicleDto, normalizePlate } from './dto/owner-vehicle.dto';
 
 describe('OwnerVehiclesService (Unit) - G1-04', () => {
+  it('creates a draft with normalized plate, deduplicated amenities and ordered verified photos', async () => {
+    let stored: any;
+    let amenities: any[] = [];
+    let photos: any[] = [];
+    const fake: any = {
+      vehicle: {
+        findUnique: async () => null,
+        create: async ({ data }: any) => {
+          stored = { ...data, id: 'new-car', createdAt: new Date(), updatedAt: new Date() };
+          return stored;
+        },
+        findUniqueOrThrow: async () => ({
+          ...stored,
+          amenities: amenities.map((a) => ({ amenityCode: a.amenityCode })),
+          photos,
+        }),
+      },
+      mediaObject: {
+        findMany: async () => [{ id: 'first' }, { id: 'second' }],
+        updateMany: async () => ({ count: 2 }),
+      },
+      vehicleAmenity: {
+        createMany: async ({ data }: any) => {
+          amenities = data;
+        },
+      },
+      vehiclePhoto: {
+        createMany: async ({ data }: any) => {
+          photos = data;
+        },
+      },
+      $transaction: async (work: any) => work(fake),
+    };
+    const result = await new OwnerVehiclesService(fake).createVehicle('owner', {
+      brand: ' Toyota ',
+      model: ' Vios ',
+      year: 2024,
+      licensePlate: '51k-123.45',
+      city: 'Hà Nội',
+      pickupAddress: ' Test address ',
+      carType: CarType.SEDAN,
+      transmission: Transmission.AUTO,
+      seats: 5,
+      description: 'Family car for regression testing',
+      pricePerDayVnd: 800000,
+      amenities: ['GPS', 'GPS'],
+      photoMediaIds: ['second', 'first'],
+    });
+    assert.equal(result.status, VehicleStatus.DRAFT);
+    assert.equal(result.plateNormalized, '51K-12345');
+    assert.deepEqual(result.amenities, ['GPS']);
+    assert.deepEqual(result.photos, [
+      { mediaId: 'second', position: 0 },
+      { mediaId: 'first', position: 1 },
+    ]);
+    assert.equal(stored.pricePerDayVnd, 800000n);
+    assert.equal(result.brand, 'Toyota');
+  });
+
+  it('edits a vehicle without losing omitted fields and replaces explicitly supplied photo order', async () => {
+    const stored: any = {
+      id: 'car',
+      ownerId: 'owner',
+      brand: 'Toyota',
+      model: 'Vios',
+      year: 2024,
+      plateNormalized: '51K-12345',
+      pricePerDayVnd: 800000n,
+      status: VehicleStatus.DRAFT,
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    let photos: any[] = [{ mediaId: 'old', position: 0 }];
+    let amenities: any[] = [{ amenityCode: 'GPS' }];
+    const fake: any = {
+      vehicle: {
+        findUnique: async () => stored,
+        update: async ({ data }: any) => {
+          Object.assign(stored, data, { version: stored.version + data.version.increment });
+        },
+        findUniqueOrThrow: async () => ({ ...stored, photos, amenities }),
+      },
+      vehiclePhoto: {
+        deleteMany: async () => {
+          photos = [];
+        },
+        createMany: async ({ data }: any) => {
+          photos = data;
+        },
+      },
+      vehicleAmenity: {
+        deleteMany: async () => {
+          amenities = [];
+        },
+        createMany: async ({ data }: any) => {
+          amenities = data;
+        },
+      },
+      mediaObject: {
+        findMany: async () => [{ id: 'new' }],
+        updateMany: async () => ({ count: 1 }),
+      },
+      $transaction: async (work: any) => work(fake),
+    };
+    const service = new OwnerVehiclesService(fake);
+    const edited = await service.updateVehicle('car', 'owner', {
+      model: ' Updated ',
+      pricePerDayVnd: 900000,
+      photoMediaIds: ['new'],
+      amenities: ['BLUETOOTH', 'BLUETOOTH'],
+    });
+    assert.equal(edited.brand, 'Toyota');
+    assert.equal(edited.model, 'Updated');
+    assert.equal(edited.pricePerDayVnd, 900000);
+    assert.equal(edited.version, 2);
+    assert.deepEqual(edited.photos, [{ mediaId: 'new', position: 0 }]);
+    assert.deepEqual(edited.amenities, ['BLUETOOTH']);
+    fake.$transaction = async () => assert.fail('Other owners must not write vehicle data');
+    await assert.rejects(
+      service.updateVehicle('car', 'other-owner', { pricePerDayVnd: 1 }),
+      ForbiddenException,
+    );
+  });
+
   it('returns each vehicle uploaded cover instead of an assumed static filename', async () => {
     const now = new Date();
     const base = { pricePerDayVnd: 800000n, createdAt: now, updatedAt: now };
