@@ -6,6 +6,19 @@ import { MediaService } from './media.service';
 import { MediaPurposeEnum } from './dto/media.dto';
 
 describe('MediaService (Unit) - G1-03', () => {
+  it('blocks private and staging paths before any public storage read', async () => {
+    const service = new MediaService({} as any, { get: () => undefined } as any);
+    (service as any).s3Client.send = async () =>
+      assert.fail('Private content must not reach storage');
+    for (const key of [
+      'finalized/identity_document/id.jpg',
+      'finalized/IDENTITY_DOCUMENT/id.jpg',
+      'staging/id.jpg',
+    ]) {
+      await assert.rejects(service.streamMedia(key, {} as any), ForbiddenException);
+    }
+    (service as any).s3Client.destroy();
+  });
   const fakeConfigService = {
     get: (key: string) => {
       const config: Record<string, string> = {

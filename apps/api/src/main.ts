@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter, TransformInterceptor } from './common';
+import { toOpenApi31 } from './common/openapi31';
 
 // Hỗ trợ serialize BigInt sang Number an toàn cho JSON responses
 (BigInt.prototype as any).toJSON = function () {
@@ -35,11 +36,15 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: origins, credentials: true });
 
   const swaggerConfig = new DocumentBuilder()
+    .setOpenAPIVersion('3.1.0')
+    .addCookieAuth('access_token', { type: 'apiKey', in: 'cookie' }, 'cookie')
+    .addCookieAuth('access_token', { type: 'apiKey', in: 'cookie' }, 'access_token')
+    .addBearerAuth()
     .setTitle('Car Sharing Platform API')
     .setDescription('HTTP API for the car sharing platform')
     .setVersion('0.0.1')
     .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  const document = toOpenApi31(SwaggerModule.createDocument(app, swaggerConfig));
   SwaggerModule.setup('api/v1/docs', app, document, { jsonDocumentUrl: 'api/v1/docs-json' });
 
   await app.listen(port, '0.0.0.0');

@@ -129,7 +129,7 @@ export class MediaController {
     @Param('filename') filename: string,
     @Res() res: Response,
   ): Promise<void> {
-    if (purpose === 'IDENTITY_DOCUMENT') {
+    if (purpose.toLowerCase() === 'identity_document') {
       res.status(HttpStatus.FORBIDDEN).json({
         error: {
           code: 'FORBIDDEN',
@@ -139,7 +139,7 @@ export class MediaController {
       return;
     }
     if (
-      !/^[a-zA-Z0-9_-]+$/.test(purpose) ||
+      !['vehicle_photo', 'inspection_photo'].includes(purpose) ||
       !/^[a-zA-Z0-9_.-]+\.(jpg|jpeg|png|webp)$/i.test(filename)
     ) {
       res.status(HttpStatus.BAD_REQUEST).json({

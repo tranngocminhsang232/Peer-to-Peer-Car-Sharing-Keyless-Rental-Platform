@@ -1,0 +1,3500 @@
+openapi: 3.1.0
+paths:
+  /api/v1/auth/csrf:
+    get:
+      operationId: AuthController_getCsrfToken
+      parameters: []
+      responses:
+        '200':
+          description: Trả về CSRF token và gắn cookie csrf_token
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CsrfResponseDto'
+      summary: Lấy mã xác thực CSRF gắn phiên hoặc trước phiên
+      tags: &ref_0
+        - Auth
+  /api/v1/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Đăng nhập thành công, thiết lập session cookies
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AuthResponseDto'
+        '401':
+          description: Sai thông tin đăng nhập (INVALID_CREDENTIALS)
+      summary: Đăng nhập người dùng bằng email và mật khẩu
+      tags: *ref_0
+  /api/v1/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Đăng ký thành công, tạo phiên và trả về thông tin user
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AuthResponseDto'
+        '409':
+          description: Email đã tồn tại (EMAIL_IN_USE)
+      summary: Đăng ký tài khoản người dùng mới
+      tags: *ref_0
+  /api/v1/auth/google:
+    get:
+      operationId: AuthController_googleAuth
+      parameters:
+        - name: format
+          required: false
+          in: query
+          description: Trả URL khởi tạo để web xử lý lỗi trong modal
+          schema:
+            enum:
+              - json
+            type: string
+      responses:
+        '200':
+          description: 'format=json: { data: { url } }, kèm HttpOnly login context cookie'
+        '302':
+          description: Chuyển hướng đến Google
+        '503':
+          description: 'GOOGLE_NOT_CONFIGURED: kiểm tra cấu hình backend và restart'
+      summary: Khởi tạo luồng xác thực Google OAuth2/OIDC
+      tags: *ref_0
+  /api/v1/auth/google/callback:
+    get:
+      operationId: AuthController_googleCallback
+      parameters: []
+      responses:
+        '302':
+          description: Thiết lập cookie phiên và chuyển hướng về web
+      summary: Xác minh Google OIDC và tạo phiên
+      tags: *ref_0
+  /api/v1/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      responses:
+        '204':
+          description: Đăng xuất thành công, xóa cookie
+      summary: Đăng xuất tài khoản và thu hồi phiên làm việc
+      tags: *ref_0
+  /api/v1/auth/me:
+    get:
+      operationId: AuthController_getProfile[0]
+      parameters: []
+      responses:
+        '200':
+          description: Thông tin tài khoản và năng lực của người dùng
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserDto'
+        '401':
+          description: Chưa đăng nhập hoặc phiên hết hạn
+      summary: Lấy thông tin người dùng hiện tại từ phiên đăng nhập
+      tags: *ref_0
+  /api/v1/me:
+    get:
+      operationId: AuthController_getProfile[1]
+      parameters: []
+      responses:
+        '200':
+          description: Thông tin tài khoản và năng lực của người dùng
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserDto'
+        '401':
+          description: Chưa đăng nhập hoặc phiên hết hạn
+      summary: Lấy thông tin người dùng hiện tại từ phiên đăng nhập
+      tags: *ref_0
+  /api/v1/users/me/driver-license:
+    get:
+      operationId: UsersController_getMyDriverLicense
+      parameters: []
+      responses:
+        '200':
+          description: Hồ sơ GPLX của người dùng hoặc null nếu chưa nộp
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    anyOf:
+                      - $ref: '#/components/schemas/DriverLicenseDto'
+                      - type: 'null'
+      summary: Xem thông tin giấy phép lái xe hiện tại của tôi
+      tags: &ref_1
+        - Users
+    post:
+      operationId: UsersController_submitDriverLicense
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitDriverLicenseDto'
+      responses:
+        '201':
+          description: Nộp GPLX thành công, trạng thái chuyển sang PENDING
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DriverLicenseDto'
+        '400':
+          description: Dữ liệu không hợp lệ (hết hạn, < 18 tuổi, sai số GPLX)
+        '409':
+          description: GPLX đã được xác thực trước đó (ALREADY_VERIFIED)
+      summary: Nộp thông tin giấy phép lái xe (GPLX) để xác thực KYC
+      tags: *ref_1
+  /api/v1/users/admin/driver-licenses:
+    get:
+      operationId: UsersController_getAllDriverLicenses
+      parameters:
+        - name: status
+          required: false
+          in: query
+          schema:
+            enum:
+              - PENDING
+              - VERIFIED
+              - REJECTED
+            type: string
+      responses:
+        '200':
+          description: Danh sách hồ sơ giấy phép lái xe trong hệ thống
+      summary: Lấy danh sách tất cả hồ sơ giấy phép lái xe (Admin)
+      tags: *ref_1
+  /api/v1/users/{id}/driver-license/verify:
+    post:
+      operationId: UsersController_verifyDriverLicense
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID người dùng cần duyệt GPLX
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyDriverLicenseDto'
+      responses:
+        '200':
+          description: Cập nhật trạng thái KYC thành công
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DriverLicenseDto'
+        '404':
+          description: Không tìm thấy hồ sơ GPLX của người dùng
+      summary: Duyệt hoặc từ chối giấy phép lái xe (Admin / Mock Verification)
+      tags: *ref_1
+  /api/v1/media/upload-intents:
+    post:
+      operationId: MediaController_createUploadIntent
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadIntentDto'
+      responses:
+        '201':
+          description: Sinh presigned URL thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadIntentResponseDto'
+        '400':
+          description: Dữ liệu không hợp lệ (MIME hoặc dung lượng sai quy định)
+      security:
+        - bearer: []
+        - access_token: []
+      summary: >-
+        Tạo upload intent và sinh Presigned PUT URL để upload trực tiếp lên
+        S3/MinIO
+      tags: &ref_2
+        - media
+  /api/v1/media/{id}/verify:
+    post:
+      operationId: MediaController_verifyMedia
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Xác thực file thành công, file được chuyển từ staging sang finalized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObjectDto'
+        '400':
+          description: File chưa được tải lên storage thành công
+        '403':
+          description: Không có quyền xác thực media của người khác
+        '404':
+          description: Không tìm thấy media object
+      security:
+        - bearer: []
+        - access_token: []
+      summary: >-
+        Xác thực file đã tải lên storage thành công (probe S3) và chuyển trạng
+        thái sang VERIFIED
+      tags: *ref_2
+  /api/v1/media/{id}/read-url:
+    get:
+      operationId: MediaController_getReadUrl
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sinh URL xem file thành công (TTL 15 phút)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaReadUrlResponseDto'
+        '400':
+          description: Media chưa hoàn tất xác thực
+        '403':
+          description: Không có quyền truy cập tài liệu định danh này
+        '404':
+          description: Không tìm thấy media object
+      security:
+        - bearer: []
+        - access_token: []
+      summary: >-
+        Lấy Presigned GET URL để xem file media (kiểm tra phân quyền tài liệu
+        nhạy cảm)
+      tags: *ref_2
+  /api/v1/media/vehicles/{id}/{filename}:
+    get:
+      operationId: MediaController_getVehicleImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: filename
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      summary: Xem ảnh xe công khai
+      tags: *ref_2
+  /api/v1/media/finalized/{purpose}/{filename}:
+    get:
+      operationId: MediaController_getFinalizedImage
+      parameters:
+        - name: purpose
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: filename
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      summary: Xem media đã xác thực công khai
+      tags: *ref_2
+  /api/v1/media/staging/{filename}:
+    get:
+      operationId: MediaController_getStagingImage
+      parameters:
+        - name: filename
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      summary: Xem media staging
+      tags: *ref_2
+  /api/v1/health:
+    get:
+      operationId: HealthController_check
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Health
+  /api/v1/vehicle-options:
+    get:
+      operationId: VehiclesController_getVehicleOptions
+      parameters: []
+      responses:
+        '200':
+          description: Danh mục tùy chọn cho phép tìm kiếm xe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleOptionsDto'
+      summary: >-
+        Lấy danh mục các tùy chọn tìm kiếm xe (thành phố, loại xe, hộp số, tiện
+        nghi)
+      tags: &ref_3
+        - Vehicles
+  /api/v1/vehicles:
+    get:
+      operationId: VehiclesController_getVehicles
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm theo hãng (brand) hoặc mẫu xe (model)
+          schema:
+            example: VinFast
+            type: string
+        - name: brand
+          required: false
+          in: query
+          description: Hãng sản xuất (brand)
+          schema:
+            example: Toyota
+            type: string
+        - name: city
+          required: false
+          in: query
+          description: Tỉnh / thành phố tìm kiếm
+          schema:
+            example: TP. Hồ Chí Minh
+            type: string
+        - name: startAt
+          required: false
+          in: query
+          description: Thời điểm bắt đầu thuê (ISO 8601)
+          schema:
+            example: '2026-11-01T08:00:00Z'
+            type: string
+        - name: endAt
+          required: false
+          in: query
+          description: Thời điểm kết thúc thuê (ISO 8601)
+          schema:
+            example: '2026-11-03T18:00:00Z'
+            type: string
+        - name: carType
+          required: false
+          in: query
+          description: Phân khúc xe
+          schema:
+            type: string
+            enum:
+              - SEDAN
+              - SUV
+              - HATCHBACK
+              - MPV
+              - CROSSOVER
+        - name: transmission
+          required: false
+          in: query
+          description: Hộp số
+          schema:
+            type: string
+            enum:
+              - AUTO
+              - MANUAL
+        - name: seats
+          required: false
+          in: query
+          description: Số chỗ ngồi tối thiểu
+          schema:
+            example: 5
+            type: number
+        - name: minPrice
+          required: false
+          in: query
+          description: Giá thuê ngày tối thiểu (VND)
+          schema:
+            example: 500000
+            type: number
+        - name: maxPrice
+          required: false
+          in: query
+          description: Giá thuê ngày tối đa (VND)
+          schema:
+            example: 3000000
+            type: number
+        - name: keylessOnly
+          required: false
+          in: query
+          description: Chỉ tìm xe hỗ trợ tự mở khóa Keyless
+          schema:
+            example: true
+            type: boolean
+        - name: amenities
+          required: false
+          in: query
+          description: >-
+            Lọc theo danh sách tiện nghi (mảng hoặc phân cách bởi dấu phẩy, e.g.
+            GPS,BACKUP_CAMERA)
+          schema:
+            type: array
+            items:
+              type: string
+            example:
+              - GPS
+              - BACKUP_CAMERA
+        - name: sort
+          required: false
+          in: query
+          description: Sắp xếp kết quả
+          schema:
+            default: newest
+            type: string
+            enum:
+              - price_asc
+              - price_desc
+              - newest
+              - rating_desc
+              - popularity_desc
+        - name: page
+          required: false
+          in: query
+          description: Số trang (1-indexed)
+          schema:
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          description: Số xe trên một trang
+          schema:
+            default: 10
+            type: number
+      responses:
+        '200':
+          description: Danh sách xe thỏa mãn điều kiện lọc và thông tin phân trang
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VehicleSummaryDto'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMetaDto'
+        '400':
+          description: Tham số tìm kiếm hoặc khoảng ngày không hợp lệ
+      summary: Tìm kiếm và lấy danh sách xe đã được xuất bản (PUBLISHED)
+      tags: *ref_3
+  /api/v1/vehicles/{id}:
+    get:
+      operationId: VehiclesController_getVehicleById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Thông tin chi tiết xe công khai (không lộ biển số và địa chỉ đón trả
+            chi tiết)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDetailDto'
+        '404':
+          description: Không tìm thấy xe hoặc xe chưa được công khai
+      summary: Lấy thông tin chi tiết xe công khai theo ID
+      tags: *ref_3
+  /api/v1/owner/vehicles:
+    post:
+      operationId: OwnerVehiclesController_createVehicle
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVehicleDto'
+      responses:
+        '201':
+          description: Tạo xe mới thành công với trạng thái DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerVehicleDto'
+        '400':
+          description: Dữ liệu đầu vào không hợp lệ
+        '403':
+          description: 'KYC_REQUIRED: Chủ xe chưa được xác thực KYC'
+        '409':
+          description: Biển số xe đã được đăng ký trên hệ thống
+      security:
+        - bearer: []
+        - access_token: []
+      summary: Chủ xe đăng ký tạo xe mới (trạng thái DRAFT)
+      tags: &ref_4
+        - owner-vehicles
+    get:
+      operationId: OwnerVehiclesController_getOwnerVehicles
+      parameters: []
+      responses:
+        '200':
+          description: Danh sách xe cá nhân của chủ xe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnerVehicleDto'
+      security:
+        - bearer: []
+        - access_token: []
+      summary: Lấy danh sách toàn bộ xe thuộc sở hữu của chủ xe hiện tại
+      tags: *ref_4
+  /api/v1/owner/vehicles/{id}:
+    get:
+      operationId: OwnerVehiclesController_getOwnerVehicleById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chi tiết thông tin xe (bao gồm biển số và địa chỉ đón trả)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerVehicleDto'
+        '403':
+          description: Không có quyền truy cập xe của chủ khác
+        '404':
+          description: Không tìm thấy xe
+      security:
+        - bearer: []
+        - access_token: []
+      summary: Xem chi tiết quản lý một xe của chủ xe
+      tags: *ref_4
+    patch:
+      operationId: OwnerVehiclesController_updateVehicle
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVehicleDto'
+      responses:
+        '200':
+          description: Cập nhật xe thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerVehicleDto'
+        '400':
+          description: Dữ liệu cập nhật không hợp lệ
+        '403':
+          description: Không có quyền cập nhật xe của chủ khác
+        '404':
+          description: Không tìm thấy xe
+      security:
+        - bearer: []
+        - access_token: []
+      summary: Chủ xe cập nhật thông tin xe
+      tags: *ref_4
+  /api/v1/owner/vehicles/{id}/publish:
+    post:
+      operationId: OwnerVehiclesController_publishVehicle
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Xe được đăng công khai thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerVehicleDto'
+        '403':
+          description: Chủ xe chưa được xác thực KYC hoặc không sở hữu xe
+        '404':
+          description: Không tìm thấy xe
+        '422':
+          description: Xe chưa đủ điều kiện publish (thiếu ảnh hoặc giấy tờ)
+      security:
+        - bearer: []
+        - access_token: []
+      summary: >-
+        Chuyển trạng thái xe từ DRAFT sang PUBLISHED để hiển thị trên danh sách
+        tìm kiếm công khai
+      tags: *ref_4
+  /api/v1/owner/vehicles/{id}/unpublish:
+    post:
+      operationId: OwnerVehiclesController_unpublishVehicle
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Xe chuyển sang ARCHIVED và được ẩn khỏi tìm kiếm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerVehicleDto'
+        '403':
+          description: Chỉ chủ xe được tạm ngừng cho thuê
+        '404':
+          description: Không tìm thấy xe
+      security:
+        - access_token: []
+      summary: Tạm ngừng nhận đặt xe mới; giữ nguyên các chuyến đã đặt
+      tags: *ref_4
+  /api/v1/owner/vehicles/{id}/calendar-blocks:
+    get:
+      operationId: OwnerVehiclesController_getBlocks
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: *ref_4
+    post:
+      operationId: OwnerVehiclesController_createBlock
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarBlockDto'
+      responses:
+        '201':
+          description: ''
+      tags: *ref_4
+  /api/v1/owner/vehicles/{id}/calendar-blocks/{blockId}:
+    delete:
+      operationId: OwnerVehiclesController_releaseBlock
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: blockId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: *ref_4
+  /api/v1/pricing/quote:
+    post:
+      operationId: PricingController_getQuote
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculatePricingDto'
+      responses:
+        '200':
+          description: Báo giá chi tiết với đầy đủ bóc tách chi phí
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteDto'
+        '400':
+          description: Dữ liệu đầu vào hoặc định dạng ngày không hợp lệ
+        '404':
+          description: Không tìm thấy xe
+        '422':
+          description: Thời lượng thuê không hợp lệ
+      summary: >-
+        Tính báo giá thuê xe theo khoảng ngày, gói bảo hiểm và kiểm tra lịch xe
+        khả dụng
+      tags: &ref_5
+        - Pricing
+  /api/v1/pricing/calculate:
+    post:
+      operationId: PricingController_calculatePricing
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculatePricingDto'
+      responses:
+        '200':
+          description: Biểu phí tính toán thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteDto'
+      summary: Tính toán biểu phí thuê xe chi tiết (alias cho POST /pricing/quote)
+      tags: *ref_5
+  /api/v1/vehicles/{id}/pricing-preview:
+    get:
+      operationId: PricingController_getPricingPreview
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: startAt
+          required: true
+          in: query
+          description: Thời điểm bắt đầu thuê (ISO 8601 UTC)
+          schema:
+            example: '2026-11-01T08:00:00.000Z'
+            type: string
+        - name: endAt
+          required: true
+          in: query
+          description: Thời điểm kết thúc thuê (ISO 8601 UTC)
+          schema:
+            example: '2026-11-03T18:00:00.000Z'
+            type: string
+        - name: insurancePackage
+          required: false
+          in: query
+          schema:
+            default: BASIC
+            type: string
+            enum:
+              - BASIC
+              - STANDARD
+              - PREMIUM
+        - name: voucherCode
+          required: false
+          in: query
+          schema:
+            example: SUMMER2026
+            type: string
+      responses:
+        '200':
+          description: Dự toán chi phí thuê xe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteDto'
+        '400':
+          description: Khoảng ngày không hợp lệ
+        '404':
+          description: Không tìm thấy xe
+      summary: >-
+        Xem trước dự toán chi phí thuê xe bằng phương thức GET (hỗ trợ UI
+        widget)
+      tags: *ref_5
+  /api/v1/promotions/validate:
+    post:
+      description: >-
+        Kiểm tra mã khuyến mãi theo giá trị đơn hàng, hạn sử dụng, số lượt dùng
+        và tính mức chiết khấu VND chính xác.
+      operationId: PromotionsController_validatePromotion
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidatePromotionDto'
+      responses:
+        '200':
+          description: Mã khuyến mãi hợp lệ, trả về số tiền được giảm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidatedPromotionDto'
+        '400':
+          description: >-
+            Mã khuyến mãi không hợp lệ, hết hạn, hết lượt dùng hoặc chưa đạt đơn
+            hàng tối thiểu
+        '404':
+          description: Mã khuyến mãi không tồn tại
+      summary: Kiểm tra tính hợp lệ và mức giảm giá của voucher khuyến mãi
+      tags:
+        - promotions
+  /api/v1/bookings:
+    post:
+      description: >-
+        Tạo đơn đặt xe với trạng thái REQUESTED, khóa lịch xe tự động, lưu
+        snapshot biểu phí bất biến. Yêu cầu tài khoản đã KYC và có header
+        Idempotency-Key.
+      operationId: BookingsController_createBooking
+      parameters:
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Khóa chống trùng lặp (16 - 128 ký tự ASCII)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingDto'
+      responses:
+        '200':
+          description: Replay yêu cầu đặt xe trùng lặp (Idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+        '201':
+          description: Tạo đơn đặt xe mới thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: &ref_6
+        - cookie: []
+      summary: Tạo yêu cầu đặt xe mới (Idempotent)
+      tags: &ref_7
+        - Bookings
+    get:
+      description: >-
+        Lấy danh sách các đơn đặt xe thuộc quyền sở hữu của người dùng hiện tại
+        theo góc nhìn renter hoặc owner.
+      operationId: BookingsController_getBookings
+      parameters:
+        - name: perspective
+          required: false
+          in: query
+          description: 'Góc nhìn tra cứu: renter (khách thuê) hoặc owner (chủ xe)'
+          schema:
+            default: renter
+            type: string
+            enum:
+              - renter
+              - owner
+        - name: status
+          required: false
+          in: query
+          description: >-
+            Lọc theo trạng thái đơn thuê (REQUESTED, APPROVED, REJECTED,
+            IN_PROGRESS, COMPLETED, CANCELLED, EXPIRED)
+          schema:
+            type: string
+            enum:
+              - REQUESTED
+              - APPROVED
+              - REJECTED
+              - IN_PROGRESS
+              - COMPLETED
+              - CANCELLED
+              - EXPIRED
+        - name: page
+          required: false
+          in: query
+          description: Số thứ tự trang
+          schema:
+            default: 1
+            type: number
+        - name: pageSize
+          required: false
+          in: query
+          description: Số lượng bản ghi mỗi trang
+          schema:
+            default: 10
+            type: number
+      responses:
+        '200':
+          description: Danh sách đơn đặt xe kèm phân trang
+      security: *ref_6
+      summary: Tra cứu danh sách đơn đặt xe (Khách thuê hoặc Chủ xe)
+      tags: *ref_7
+  /api/v1/bookings/{id}:
+    get:
+      description: >-
+        Chỉ khách thuê hoặc chủ xe liên quan mới có quyền xem thông tin chi tiết
+        đơn này.
+      operationId: BookingsController_getBookingById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thông tin chi tiết đơn thuê, xe, biểu phí và hai bên tham gia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: *ref_6
+      summary: Xem chi tiết đơn đặt xe
+      tags: *ref_7
+  /api/v1/bookings/{id}/approve:
+    post:
+      description: Chuyển trạng thái đơn từ REQUESTED sang APPROVED.
+      operationId: BookingsController_approveBooking
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Phê duyệt thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: *ref_6
+      summary: Chủ xe phê duyệt đơn đặt xe
+      tags: *ref_7
+  /api/v1/bookings/{id}/reject:
+    post:
+      description: >-
+        Chuyển trạng thái đơn sang REJECTED, tự động giải phóng lịch xe và hoàn
+        lại voucher nếu có.
+      operationId: BookingsController_rejectBooking
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectBookingDto'
+      responses:
+        '200':
+          description: Từ chối thành công, lịch xe đã được mở lại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: *ref_6
+      summary: Chủ xe từ chối đơn đặt xe
+      tags: *ref_7
+  /api/v1/bookings/{id}/cancel:
+    post:
+      description: >-
+        Chuyển trạng thái đơn sang CANCELLED, giải phóng lịch xe và hoàn trả
+        voucher nếu có.
+      operationId: BookingsController_cancelBooking
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelBookingDto'
+      responses:
+        '200':
+          description: Hủy đơn thành công, lịch xe đã được mở lại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: *ref_6
+      summary: Hủy đơn đặt xe (Khách thuê hoặc Chủ xe)
+      tags: *ref_7
+  /api/v1/bookings/{id}/complete:
+    post:
+      description: >-
+        Chuyển trạng thái đơn sang COMPLETED, giải phóng lịch xe và gửi thông
+        báo hoàn tất cho 2 bên.
+      operationId: BookingsController_completeBooking
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chuyến đi đã hoàn tất thành công, lịch xe đã được giải phóng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponseDto'
+      security: *ref_6
+      summary: Khách thuê hoàn tất trả xe và kết thúc chuyến đi
+      tags: *ref_7
+  /api/v1/bookings/{id}/settle-deposit:
+    post:
+      description: >-
+        Khấu trừ phụ phí nhiên liệu hao hụt (30.000 đ/1%), phụ phí vệ sinh, trễ
+        giờ và hoàn phần cọc còn lại qua cổng thanh toán.
+      operationId: BookingsController_settleDeposit
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettleDepositDto'
+      responses:
+        '200':
+          description: Quyết toán ký quỹ thành công, hoàn cọc cho khách thuê
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositSettlementResponseDto'
+      security: *ref_6
+      summary: Chủ xe quyết toán tiền cọc ký quỹ (Deposit Settlement)
+      tags: *ref_7
+  /api/v1/bookings/{id}/settlement:
+    get:
+      description: >-
+        Chỉ khách thuê hoặc chủ xe mới có quyền xem thông tin quyết toán cọc của
+        chuyến đi.
+      operationId: BookingsController_getSettlement
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thông tin quyết toán cọc
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositSettlementResponseDto'
+      security: *ref_6
+      summary: Xem chi tiết hoặc xem trước quyết toán cọc
+      tags: *ref_7
+  /api/v1/payments/create-intent:
+    post:
+      description: >-
+        Tạo phiên thanh toán sandbox với chữ ký số HMAC-SHA512. Chỉ khách thuê
+        mới có quyền thanh toán cho đơn của mình.
+      operationId: PaymentsController_createPaymentIntent
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentIntentDto'
+      responses:
+        '201':
+          description: Tạo ý định thanh toán thành công, trả về redirect URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponseDto'
+      security:
+        - cookie: []
+      summary: Tạo ý định thanh toán (tiền cọc giữ chỗ hoặc toàn bộ)
+      tags: &ref_8
+        - Payments
+  /api/v1/payments/webhook:
+    post:
+      description: >-
+        Nhận thông báo trạng thái giao dịch từ đối tác thanh toán, đối soát chữ
+        ký số và cập nhật sự kiện cho chuyến đi.
+      operationId: PaymentsController_processWebhook
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhookDto'
+      responses:
+        '200':
+          description: Xử lý webhook thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponseDto'
+      summary: IPN / Webhook từ cổng thanh toán (Xác thực chữ ký HMAC-SHA512)
+      tags: *ref_8
+  /api/v1/payments/simulate:
+    post:
+      description: >-
+        Tự động sinh chữ ký HMAC-SHA512 hợp lệ để giả lập giao dịch thành công
+        hoặc thất bại trong môi trường phát triển.
+      operationId: PaymentsController_simulatePayment
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatePaymentDto'
+      responses:
+        '200':
+          description: Giả lập thanh toán thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponseDto'
+      security:
+        - cookie: []
+      summary: Giả lập thanh toán sandbox (Hỗ trợ demo & testing)
+      tags: *ref_8
+  /api/v1/payments/{ref}:
+    get:
+      operationId: PaymentsController_getPaymentByRef
+      parameters:
+        - name: ref
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chi tiết thông tin giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponseDto'
+      security:
+        - cookie: []
+      summary: Tra cứu trạng thái giao dịch theo transactionRef
+      tags: *ref_8
+  /api/v1/bookings/{id}/inspections:
+    put:
+      description: >-
+        Ghi nhận số km, mức pin/xăng, ghi chú vết xước và danh sách ảnh chụp 4
+        góc xe. Áp dụng optimistic locking qua trường version.
+      operationId: InspectionsController_saveInspection
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveInspectionDto'
+      responses:
+        '200':
+          description: Lưu biên bản thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionResponseDto'
+        '400':
+          description: Dữ liệu không hợp lệ hoặc ảnh chưa verified
+        '403':
+          description: Không có quyền thao tác trên booking này
+        '404':
+          description: Chuyến đi không tồn tại
+        '409':
+          description: Biên bản đã chốt hoặc xung đột phiên bản version
+      summary: Lưu hoặc cập nhật bản nháp biên bản bàn giao xe (CHECK_IN / CHECK_OUT)
+      tags: &ref_9
+        - Inspections
+    get:
+      description: >-
+        Chỉ người thuê hoặc chủ xe của đơn mới có quyền truy cập. Kèm presigned
+        read URL cho các ảnh.
+      operationId: InspectionsController_getInspections
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '200':
+          description: Danh sách biên bản
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InspectionResponseDto'
+      summary: Tra cứu danh sách biên bản kiểm tra của chuyến đi
+      tags: *ref_9
+  /api/v1/bookings/{id}/inspections/{type}/finalize:
+    post:
+      description: >-
+        Yêu cầu bắt buộc phải có đầy đủ 4 góc ảnh xe (FRONT, REAR, LEFT, RIGHT).
+        Khi hoàn tất, ghi nhận sự kiện hệ thống và gửi thông báo cho đối tác.
+      operationId: InspectionsController_finalizeInspection
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+        - name: type
+          required: true
+          in: path
+          description: 'Loại biên bản: CHECK_IN hoặc CHECK_OUT'
+          schema:
+            enum:
+              - CHECK_IN
+              - CHECK_OUT
+            type: string
+      responses:
+        '200':
+          description: Chốt biên bản thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionResponseDto'
+        '403':
+          description: Không có quyền thao tác
+        '404':
+          description: Biên bản chưa được tạo
+        '422':
+          description: Thiếu góc ảnh bắt buộc trong 4 góc
+      summary: Ký duyệt và chốt biên bản bàn giao bất biến
+      tags: *ref_9
+  /api/v1/bookings/{id}/inspections/{type}:
+    get:
+      operationId: InspectionsController_getInspectionByType
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+        - name: type
+          required: true
+          in: path
+          description: 'Loại biên bản: CHECK_IN hoặc CHECK_OUT'
+          schema:
+            enum:
+              - CHECK_IN
+              - CHECK_OUT
+            type: string
+      responses:
+        '200':
+          description: Chi tiết biên bản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionResponseDto'
+        '404':
+          description: Biên bản chưa được tạo
+      summary: Tra cứu biên bản kiểm tra theo loại (CHECK_IN hoặc CHECK_OUT)
+      tags: *ref_9
+  /api/v1/bookings/{id}/keyless-operations:
+    post:
+      description: >-
+        Gửi lệnh mở hoặc khóa xe qua kết nối viễn thông IoT. Yêu cầu
+        Idempotency-Key bắt buộc, xác thực người thuê, xe hỗ trợ Keyless, khung
+        giờ thuê hợp lệ và biên bản kiểm tra nhận xe CHECK_IN đã chốt.
+      operationId: KeylessController_triggerOperation
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+        - name: idempotency-key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: >-
+            Khóa chống lặp duy nhất cho mỗi thao tác người dùng (độ dài 16-128
+            ký tự)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerKeylessDto'
+      responses:
+        '200':
+          description: Lệnh điều khiển đã được xử lý thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeylessOperationResponseDto'
+        '400':
+          description: Thiếu Idempotency-Key hoặc dữ liệu không hợp lệ
+        '403':
+          description: Không có quyền điều khiển xe (chỉ người thuê)
+        '404':
+          description: Chuyến đi không tồn tại
+        '409':
+          description: >-
+            Xung đột thao tác chưa hoàn tất (UNRESOLVED_OPERATION) hoặc lệch
+            Idempotency-Key
+        '422':
+          description: >-
+            Xe không hỗ trợ Keyless, ngoài giờ thuê, hoặc chưa chốt biên bản
+            CHECK_IN
+      summary: Kích hoạt thao tác điều khiển khóa xe ảo Keyless (UNLOCK / LOCK)
+      tags: &ref_10
+        - Keyless
+  /api/v1/bookings/{id}/keyless-operations/{opId}:
+    get:
+      description: Chỉ khách thuê hoặc chủ xe của booking mới có quyền tra cứu.
+      operationId: KeylessController_getOperation
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+        - name: opId
+          required: true
+          in: path
+          description: ID lệnh điều khiển xe
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '200':
+          description: Thông tin chi tiết lệnh điều khiển
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeylessOperationResponseDto'
+        '403':
+          description: Không có quyền truy cập
+        '404':
+          description: Lệnh điều khiển không tồn tại
+      summary: Tra cứu trạng thái của một lệnh điều khiển khóa xe
+      tags: *ref_10
+  /api/v1/bookings/{id}/keyless-operations/{opId}/reconcile:
+    post:
+      description: >-
+        Gửi truy vấn kiểm tra tới bộ mô phỏng phần cứng để giải phóng lệnh bị
+        treo và cập nhật trạng thái chuyến đi nếu cần.
+      operationId: KeylessController_reconcileOperation
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: ID chuyến đi booking
+          schema:
+            format: uuid
+            type: string
+        - name: opId
+          required: true
+          in: path
+          description: ID lệnh điều khiển xe
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '200':
+          description: Lệnh điều khiển đã được đối soát thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeylessOperationResponseDto'
+        '403':
+          description: Không có quyền đối soát
+        '404':
+          description: Lệnh điều khiển không tồn tại
+      summary: >-
+        Đối soát trạng thái lệnh điều khiển bị mất kết nối (UNKNOWN hoặc
+        PENDING)
+      tags: *ref_10
+  /api/v1/bookings/{id}/reviews:
+    post:
+      description: >-
+        Chỉ gửi được sau khi chuyến đi đã COMPLETED. Điểm 1-5 sao, nhận xét tối
+        đa 2.000 ký tự. Mỗi bên tham gia chỉ gửi đúng 1 đánh giá bất biến.
+      operationId: ReviewsController_createReview
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewDto'
+      responses:
+        '201':
+          description: Gửi đánh giá thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResponseDto'
+        '403':
+          description: Không phải người tham gia chuyến đi
+        '404':
+          description: Chuyến đi không tồn tại
+        '409':
+          description: Chuyến đi chưa COMPLETED hoặc đã đánh giá rồi
+      security:
+        - cookie: []
+      summary: Gửi đánh giá cho chuyến đi (Khách thuê hoặc Chủ xe)
+      tags: &ref_11
+        - Reviews
+    get:
+      operationId: ReviewsController_getBookingReviews
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Danh sách đánh giá
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewResponseDto'
+      security:
+        - cookie: []
+      summary: Tra cứu danh sách đánh giá của chuyến đi
+      tags: *ref_11
+  /api/v1/vehicles/{id}/reviews:
+    get:
+      description: >-
+        Tổng hợp điểm trung bình và các nhận xét từ khách thuê đã trải nghiệm
+        xe.
+      operationId: ReviewsController_getVehicleReviews
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tổng hợp đánh giá xe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleReviewsSummaryDto'
+      summary: Tra cứu danh sách và điểm đánh giá trung bình của xe (Công khai)
+      tags: *ref_11
+info:
+  title: Car Sharing Platform API
+  description: Nền tảng chia sẻ xe tự lái (Car Sharing MVP) - API Contract v1.1
+  version: '1.0'
+  contact: {}
+tags:
+  - name: Health
+    description: Kiểm tra trạng thái liveness & readiness của hệ thống
+  - name: Vehicles
+    description: Tìm kiếm xe và danh mục tùy chọn công khai
+  - name: Auth
+    description: Xác thực, phân quyền và quản lý phiên người dùng
+  - name: Users
+    description: Hồ sơ người dùng và xác thực giấy phép lái xe (KYC)
+  - name: Pricing
+    description: Động cơ tính toán biểu phí thuê xe
+  - name: Promotions
+    description: Quản lý và áp dụng mã khuyến mãi
+  - name: Bookings
+    description: Quản lý yêu cầu đặt xe, duyệt, từ chối và vòng đời chuyến đi
+  - name: Payments
+    description: Cổng thanh toán sandbox, ký số HMAC-SHA512 và ký quỹ chuyến đi
+  - name: Inspections
+    description: Quy trình kiểm tra xe, biên bản bàn giao 4 góc xe và công tơ mét
+  - name: Keyless
+    description: Điều khiển khóa ảo Keyless từ xa qua kết nối viễn thông IoT và đối soát
+servers: []
+components:
+  securitySchemes:
+    cookie:
+      type: apiKey
+      in: cookie
+      name: access_token
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    UserDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID người dùng (UUID)
+          example: 00000000-0000-0000-0000-000000000001
+        name:
+          type: string
+          description: Họ và tên
+          example: Chủ 1
+        email:
+          type: string
+          description: Email tài khoản
+          example: owner1@carsharing.local
+        phone:
+          type: string
+          description: Số điện thoại
+          example: '0901111111'
+        kycStatus:
+          type: string
+          description: >-
+            Trạng thái xác thực bằng lái xe KYC: NONE, PENDING, VERIFIED,
+            REJECTED
+          example: VERIFIED
+          enum:
+            - NONE
+            - PENDING
+            - VERIFIED
+            - REJECTED
+        capabilities:
+          description: 'Danh sách năng lực: RENTER, OWNER và ADMIN khi được cấp quyền'
+          example:
+            - RENTER
+            - OWNER
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - kycStatus
+        - capabilities
+    AuthResponseDto:
+      type: object
+      properties:
+        user:
+          description: Thông tin tài khoản người dùng
+          allOf:
+            - $ref: '#/components/schemas/UserDto'
+        csrfToken:
+          type: string
+          description: Mã xác thực chống CSRF gắn phiên
+          example: a1b2c3d4...
+      required:
+        - user
+        - csrfToken
+    CsrfResponseDto:
+      type: object
+      properties:
+        csrfToken:
+          type: string
+          description: CSRF token gắn phiên hoặc trước phiên
+          example: a1b2c3d4...
+      required:
+        - csrfToken
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          description: Địa chỉ email đăng nhập
+          example: owner1@carsharing.local
+        password:
+          type: string
+          description: Mật khẩu tài khoản (tối thiểu 6 ký tự)
+          example: DemoPassword123!
+      required:
+        - email
+        - password
+    RegisterDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Họ và tên người dùng (2 - 100 ký tự)
+          example: Mới 1
+        email:
+          type: string
+          description: Địa chỉ email đăng ký
+          example: user@example.com
+        password:
+          type: string
+          description: Mật khẩu bảo mật (12 - 128 ký tự)
+          example: StrongPassword2026!#
+        phone:
+          type: string
+          description: Số điện thoại liên hệ (9 - 15 chữ số)
+          example: '0901234567'
+      required:
+        - name
+        - email
+        - password
+        - phone
+    DriverLicenseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID hồ sơ GPLX (UUID)
+          example: 40000000-0000-0000-0000-000000000001
+        userId:
+          type: string
+          description: ID chủ tài khoản (UUID)
+          example: 00000000-0000-0000-0000-000000000001
+        licenseNumber:
+          type: string
+          description: Số Giấy phép lái xe
+          example: '079199012345'
+        fullName:
+          type: string
+          description: Họ và tên người lái xe
+          example: NGUYỄN VĂN CHỦ
+        dateOfBirth:
+          type: string
+          description: Ngày sinh (YYYY-MM-DD)
+          example: '1995-05-15'
+        licenseClass:
+          type: string
+          description: Hạng GPLX
+          example: B2
+        expiryDate:
+          type: string
+          description: Ngày hết hạn (YYYY-MM-DD)
+          example: '2030-05-15'
+        status:
+          type: string
+          description: Trạng thái xác thực KYC
+          example: PENDING
+          enum:
+            - NONE
+            - PENDING
+            - VERIFIED
+            - REJECTED
+        verifiedAt:
+          type:
+            - string
+            - 'null'
+          description: Thời điểm duyệt xác minh
+        rejectionReason:
+          type:
+            - string
+            - 'null'
+          description: Lý do từ chối xác thực
+      required:
+        - id
+        - userId
+        - licenseNumber
+        - fullName
+        - dateOfBirth
+        - licenseClass
+        - expiryDate
+        - status
+    SubmitDriverLicenseDto:
+      type: object
+      properties:
+        licenseNumber:
+          type: string
+          description: Số Giấy phép lái xe (đúng 12 chữ số chuẩn Việt Nam)
+          example: '079199012345'
+        fullName:
+          type: string
+          description: Họ và tên ghi trên GPLX (2 - 100 ký tự)
+          example: NGUYỄN VĂN CHỦ
+        dateOfBirth:
+          type: string
+          description: Ngày sinh định dạng ISO 8601 (YYYY-MM-DD)
+          example: '1995-05-15'
+        licenseClass:
+          type: string
+          description: Hạng GPLX hợp lệ (B1, B2, C, D, E, FB2, FC, FD, FE)
+          example: B2
+          enum:
+            - B1
+            - B2
+            - C
+            - D
+            - E
+            - FB2
+            - FC
+            - FD
+            - FE
+        expiryDate:
+          type: string
+          description: Ngày hết hạn GPLX (bắt buộc còn hạn ít nhất 30 ngày)
+          example: '2030-05-15'
+      required:
+        - licenseNumber
+        - fullName
+        - dateOfBirth
+        - licenseClass
+        - expiryDate
+    VerifyDriverLicenseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          description: Trạng thái xác thực GPLX
+          example: VERIFIED
+          enum:
+            - VERIFIED
+            - REJECTED
+        rejectionReason:
+          type: string
+          description: Lý do từ chối (bắt buộc nếu REJECTED)
+          example: Ảnh chụp GPLX bị mờ, không rõ số hiệu
+      required:
+        - status
+    CreateUploadIntentDto:
+      type: object
+      properties:
+        purpose:
+          type: string
+          description: >-
+            Mục đích sử dụng media (VEHICLE_PHOTO, INSPECTION_PHOTO,
+            IDENTITY_DOCUMENT)
+          example: IDENTITY_DOCUMENT
+          enum:
+            - VEHICLE_PHOTO
+            - INSPECTION_PHOTO
+            - IDENTITY_DOCUMENT
+        mimeType:
+          type: string
+          description: Định dạng MIME hợp lệ (chỉ hỗ trợ image/jpeg hoặc image/png)
+          example: image/jpeg
+          enum:
+            - image/jpeg
+            - image/png
+        sizeBytes:
+          type: number
+          description: Dung lượng file tính bằng bytes (tối đa 5.242.880 bytes ~ 5 MiB)
+          example: 1048576
+        vehicleId:
+          type: string
+          description: ID xe liên quan (nếu là VEHICLE_PHOTO)
+          example: 10000000-0000-0000-0000-000000000001
+        bookingId:
+          type: string
+          description: ID booking liên quan (nếu là INSPECTION_PHOTO)
+          example: 20000000-0000-0000-0000-000000000001
+      required:
+        - purpose
+        - mimeType
+        - sizeBytes
+    UploadIntentResponseDto:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          description: ID định danh duy nhất của media (UUID)
+          example: 50000000-0000-0000-0000-000000000001
+        uploadUrl:
+          type: string
+          description: Presigned URL để thực hiện PUT upload trực tiếp lên S3/MinIO
+        headers:
+          type: object
+          description: Headers bắt buộc phải gửi kèm khi PUT lên S3
+          example:
+            Content-Type: image/jpeg
+        expiresAt:
+          type: string
+          description: Thời điểm hết hạn của presigned URL upload (ISO 8601 UTC)
+      required:
+        - mediaId
+        - uploadUrl
+        - headers
+        - expiresAt
+    MediaObjectDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID media (UUID)
+          example: 50000000-0000-0000-0000-000000000001
+        uploaderId:
+          type: string
+          description: ID người tải lên (UUID)
+          example: 00000000-0000-0000-0000-000000000001
+        purpose:
+          type: string
+          description: Mục đích sử dụng media
+          example: IDENTITY_DOCUMENT
+        mimeType:
+          type: string
+          description: Định dạng MIME
+          example: image/jpeg
+        sizeBytes:
+          type: number
+          description: Dung lượng bytes
+          example: 1048576
+        state:
+          type: string
+          description: Trạng thái media
+          example: VERIFIED
+          enum:
+            - STAGING
+            - VERIFIED
+            - REJECTED
+        verifiedAt:
+          type:
+            - string
+            - 'null'
+          description: Thời điểm xác minh file
+      required:
+        - id
+        - uploaderId
+        - purpose
+        - mimeType
+        - sizeBytes
+        - state
+    MediaReadUrlResponseDto:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Presigned URL để tải hoặc xem ảnh từ private S3 bucket
+        expiresAt:
+          type: string
+          description: Thời điểm hết hạn của presigned URL xem file (ISO 8601 UTC)
+      required:
+        - url
+        - expiresAt
+    VehicleSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+        brand:
+          type: string
+          example: VinFast
+        model:
+          type: string
+          example: VF8 Plus
+        year:
+          type: number
+          example: 2024
+        city:
+          type: string
+          example: TP. Hồ Chí Minh
+        carType:
+          type: string
+          enum:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+          example: SUV
+        transmission:
+          type: string
+          enum:
+            - AUTO
+            - MANUAL
+          example: AUTO
+        seats:
+          type: number
+          example: 5
+        amenities:
+          example:
+            - GPS
+            - BLUETOOTH
+            - BACKUP_CAMERA
+          type: array
+          items:
+            type: string
+        keylessSupported:
+          type: boolean
+          example: true
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+          description: Giá thuê một ngày (VND, số nguyên an toàn)
+        coverImageUrl:
+          type:
+            - string
+            - 'null'
+          example: >-
+            http://localhost:4000/api/v1/media/vehicles/10000000-0000-0000-0000-000000000001/cover.jpg
+        ratingAverage:
+          type: number
+          example: 5
+          description: Điểm đánh giá trung bình
+        reviewCount:
+          type: number
+          example: 0
+          description: Tổng số lượt đánh giá
+        quote:
+          type: object
+          description: Báo giá tính nhanh (nếu có yêu cầu khoảng ngày)
+      required:
+        - id
+        - brand
+        - model
+        - year
+        - city
+        - carType
+        - transmission
+        - seats
+        - amenities
+        - keylessSupported
+        - pricePerDayVnd
+        - ratingAverage
+        - reviewCount
+    PaginationMetaDto:
+      type: object
+      properties:
+        page:
+          type: number
+          example: 1
+        pageSize:
+          type: number
+          example: 10
+        total:
+          type: number
+          example: 12
+        totalPages:
+          type: number
+          example: 2
+      required:
+        - page
+        - pageSize
+        - total
+        - totalPages
+    VehicleOwnerSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-0000-0000-000000000001
+        name:
+          type: string
+          example: Chủ 1
+        joinedAt:
+          type: string
+          example: '2026-01-01T00:00:00.000Z'
+      required:
+        - id
+        - name
+        - joinedAt
+    VehicleDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+        brand:
+          type: string
+          example: VinFast
+        model:
+          type: string
+          example: VF8 Plus
+        year:
+          type: number
+          example: 2024
+        city:
+          type: string
+          example: TP. Hồ Chí Minh
+        carType:
+          type: string
+          enum:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+          example: SUV
+        transmission:
+          type: string
+          enum:
+            - AUTO
+            - MANUAL
+          example: AUTO
+        seats:
+          type: number
+          example: 5
+        description:
+          type: string
+          example: Xe mới, bảo dưỡng định kỳ chính hãng, động cơ điện êm ái.
+        amenities:
+          example:
+            - GPS
+            - BLUETOOTH
+            - BACKUP_CAMERA
+          type: array
+          items:
+            type: string
+        photoUrls:
+          example:
+            - http://localhost:4000/api/v1/media/vehicles/photo1.jpg
+          type: array
+          items:
+            type: string
+        keylessSupported:
+          type: boolean
+          example: true
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+          description: Giá thuê một ngày (VND)
+        ratingAverage:
+          type: number
+          example: 5
+          description: Điểm đánh giá trung bình
+        reviewCount:
+          type: number
+          example: 12
+          description: Tổng số lượt đánh giá
+        totalTrips:
+          type: number
+          example: 15
+          description: Tổng số chuyến đi đã hoàn thành
+        owner:
+          $ref: '#/components/schemas/VehicleOwnerSummaryDto'
+      required:
+        - id
+        - brand
+        - model
+        - year
+        - city
+        - carType
+        - transmission
+        - seats
+        - description
+        - amenities
+        - photoUrls
+        - keylessSupported
+        - pricePerDayVnd
+        - ratingAverage
+        - reviewCount
+        - totalTrips
+        - owner
+    AmenityOptionDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: GPS
+        name:
+          type: string
+          example: Định vị GPS
+      required:
+        - code
+        - name
+    VehicleOptionsDto:
+      type: object
+      properties:
+        cities:
+          example:
+            - TP. Hồ Chí Minh
+            - Hà Nội
+            - Đà Nẵng
+          type: array
+          items:
+            type: string
+        carTypes:
+          example:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+          type: array
+          items:
+            type: string
+        transmissions:
+          example:
+            - AUTO
+            - MANUAL
+          type: array
+          items:
+            type: string
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AmenityOptionDto'
+      required:
+        - cities
+        - carTypes
+        - transmissions
+        - amenities
+    CreateVehicleDto:
+      type: object
+      properties:
+        brand:
+          type: string
+          description: Hãng xe
+          example: Toyota
+        model:
+          type: string
+          description: Dòng xe / Model
+          example: Corolla Cross
+        year:
+          type: number
+          description: Năm sản xuất
+          example: 2023
+        licensePlate:
+          type: string
+          description: Biển số xe
+          example: 51K-123.45
+        city:
+          type: string
+          description: Thành phố hoạt động
+          example: TP. Hồ Chí Minh
+          enum: &ref_12
+            - TP. Hồ Chí Minh
+            - Hà Nội
+            - Đà Nẵng
+        pickupAddress:
+          type: string
+          description: Địa chỉ đón/trả xe chính xác
+          example: 123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh
+        carType:
+          type: string
+          description: Phân khúc xe
+          enum:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+          example: SUV
+        transmission:
+          type: string
+          description: Hộp số
+          enum:
+            - AUTO
+            - MANUAL
+          example: AUTO
+        seats:
+          type: number
+          description: Số chỗ ngồi
+          example: 5
+        description:
+          type: string
+          description: Mô tả chi tiết về xe
+          example: Xe gia đình giữ gìn sạch sẽ, bảo dưỡng định kỳ.
+        pricePerDayVnd:
+          type: number
+          description: Giá thuê một ngày (VND)
+          example: 1200000
+        keylessSupported:
+          type: boolean
+          description: Hỗ trợ nhận xe tự động không chìa (Keyless)
+          default: false
+        amenities:
+          description: Danh sách mã tiện nghi
+          example:
+            - GPS
+            - BLUETOOTH
+            - BACKUP_CAMERA
+          type: array
+          items:
+            type: string
+        photoMediaIds:
+          description: Danh sách ID media ảnh xe đã upload và verify
+          example:
+            - 50000000-0000-0000-0000-000000000001
+          type: array
+          items:
+            type: string
+      required:
+        - brand
+        - model
+        - year
+        - licensePlate
+        - city
+        - pickupAddress
+        - carType
+        - transmission
+        - seats
+        - description
+        - pricePerDayVnd
+    VehiclePhotoDto:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          description: ID media
+        position:
+          type: number
+          description: Thứ tự hiển thị (0 là ảnh bìa)
+      required:
+        - mediaId
+        - position
+    OwnerVehicleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID định danh xe (UUID)
+        ownerId:
+          type: string
+          description: ID chủ xe (UUID)
+        brand:
+          type: string
+          description: Hãng xe
+        model:
+          type: string
+          description: Dòng xe
+        year:
+          type: number
+          description: Năm sản xuất
+        plateNormalized:
+          type: string
+          description: Biển số xe đã chuẩn hóa
+        city:
+          type: string
+          description: Thành phố
+        pickupAddress:
+          type: string
+          description: Địa chỉ đón/trả xe chính xác
+        carType:
+          type: string
+          description: Loại xe
+          enum:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+        transmission:
+          type: string
+          description: Hộp số
+          enum:
+            - AUTO
+            - MANUAL
+        seats:
+          type: number
+          description: Số chỗ ngồi
+        description:
+          type: string
+          description: Mô tả xe
+        pricePerDayVnd:
+          type: number
+          description: Giá thuê ngày (VND)
+        keylessSupported:
+          type: boolean
+          description: Hỗ trợ Keyless
+        status:
+          type: string
+          description: Trạng thái xe
+          enum:
+            - DRAFT
+            - PUBLISHED
+            - ARCHIVED
+        version:
+          type: number
+          description: Phiên bản concurrency
+        amenities:
+          description: Danh sách tiện nghi
+          type: array
+          items:
+            type: string
+        photos:
+          description: Danh sách ảnh xe
+          type: array
+          items:
+            $ref: '#/components/schemas/VehiclePhotoDto'
+        coverImageUrl:
+          type:
+            - string
+            - 'null'
+          description: Ảnh đại diện xe
+        createdAt:
+          type: string
+          description: Thời điểm tạo xe
+        updatedAt:
+          type: string
+          description: Thời điểm cập nhật xe
+      required:
+        - id
+        - ownerId
+        - brand
+        - model
+        - year
+        - plateNormalized
+        - city
+        - pickupAddress
+        - carType
+        - transmission
+        - seats
+        - description
+        - pricePerDayVnd
+        - keylessSupported
+        - status
+        - version
+        - amenities
+        - photos
+        - createdAt
+        - updatedAt
+    UpdateVehicleDto:
+      type: object
+      properties:
+        brand:
+          type: string
+          description: Hãng xe
+          example: Toyota
+        model:
+          type: string
+          description: Dòng xe / Model
+          example: Corolla Cross
+        year:
+          type: number
+          description: Năm sản xuất
+          example: 2023
+        city:
+          type: string
+          description: Thành phố hoạt động
+          enum: *ref_12
+        pickupAddress:
+          type: string
+          description: Địa chỉ đón/trả xe
+        carType:
+          type: string
+          description: Phân khúc xe
+          enum:
+            - SEDAN
+            - SUV
+            - HATCHBACK
+            - MPV
+            - CROSSOVER
+        transmission:
+          type: string
+          description: Hộp số
+          enum:
+            - AUTO
+            - MANUAL
+        seats:
+          type: number
+          description: Số chỗ ngồi
+        description:
+          type: string
+          description: Mô tả chi tiết
+        pricePerDayVnd:
+          type: number
+          description: Giá thuê ngày VND
+          example: 1200000
+        keylessSupported:
+          type: boolean
+          description: Hỗ trợ Keyless
+        amenities:
+          description: Danh sách mã tiện nghi
+          type: array
+          items:
+            type: string
+        photoMediaIds:
+          description: Danh sách ID media ảnh xe
+          type: array
+          items:
+            type: string
+    CalendarBlockDto:
+      type: object
+      properties:
+        startAt:
+          type: string
+        endAt:
+          type: string
+        reason:
+          type: string
+      required:
+        - startAt
+        - endAt
+    PricingBreakdownDto:
+      type: object
+      properties:
+        rentalDays:
+          type: number
+          example: 2
+          description: Số ngày thuê (làm tròn lên theo block 24h)
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+          description: Đơn giá thuê theo ngày (VND)
+        baseRentVnd:
+          type: number
+          example: 2800000
+          description: Tiền thuê gốc = pricePerDayVnd * rentalDays (VND)
+        peakSurchargeVnd:
+          type: number
+          example: 140000
+          description: Phụ phí ngày cao điểm/cuối tuần (VND)
+        insuranceFeeVnd:
+          type: number
+          example: 200000
+          description: Phí bảo hiểm chuyến đi (VND)
+        discountVnd:
+          type: number
+          example: 0
+          description: Số tiền giảm giá từ khuyến mãi (VND)
+        subtotalVnd:
+          type: number
+          example: 3140000
+          description: Tổng phụ = baseRent + peakSurcharge + insuranceFee - discount (VND)
+        serviceFeeVnd:
+          type: number
+          example: 294000
+          description: Phí dịch vụ nền tảng (10% của baseRent + peakSurcharge) (VND)
+        depositVnd:
+          type: number
+          example: 10000000
+          description: Tiền đặt cọc thế chấp giữ xe (hoàn lại sau chuyến đi) (VND)
+        totalVnd:
+          type: number
+          example: 13434000
+          description: >-
+            Tổng thanh toán = subtotal + serviceFee + deposit (VND, bảo đảm toàn
+            vẹn toán học)
+      required:
+        - rentalDays
+        - pricePerDayVnd
+        - baseRentVnd
+        - peakSurchargeVnd
+        - insuranceFeeVnd
+        - discountVnd
+        - subtotalVnd
+        - serviceFeeVnd
+        - depositVnd
+        - totalVnd
+    QuoteDto:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+        startAt:
+          type: string
+          example: '2026-11-01T08:00:00.000Z'
+        endAt:
+          type: string
+          example: '2026-11-03T18:00:00.000Z'
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+        rentalDays:
+          type: number
+          example: 2
+        subtotalVnd:
+          type: number
+          example: 2800000
+        serviceFeeVnd:
+          type: number
+          example: 280000
+        depositVnd:
+          type: number
+          example: 10000000
+        totalVnd:
+          type: number
+          example: 13080000
+        pricingVersion:
+          type: string
+          example: daily-v1
+        breakdown:
+          $ref: '#/components/schemas/PricingBreakdownDto'
+        available:
+          type: boolean
+          example: true
+          description: Xe có sẵn sàng trong khoảng thời gian này không
+        unavailableReason:
+          type: string
+          example: Xe đã có lịch đặt trước trong khoảng thời gian này
+      required:
+        - vehicleId
+        - startAt
+        - endAt
+        - pricePerDayVnd
+        - rentalDays
+        - subtotalVnd
+        - serviceFeeVnd
+        - depositVnd
+        - totalVnd
+        - pricingVersion
+        - breakdown
+        - available
+    CalculatePricingDto:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+          description: Mã định danh xe
+        startAt:
+          type: string
+          example: '2026-11-01T08:00:00.000Z'
+          description: Thời điểm bắt đầu thuê (ISO 8601 UTC)
+        endAt:
+          type: string
+          example: '2026-11-03T18:00:00.000Z'
+          description: Thời điểm kết thúc thuê (ISO 8601 UTC)
+        insurancePackage:
+          type: string
+          enum:
+            - BASIC
+            - STANDARD
+            - PREMIUM
+          default: BASIC
+          description: >-
+            Gói bảo hiểm lựa chọn (BASIC: 0đ, STANDARD: 100k/ngày, PREMIUM:
+            200k/ngày)
+        voucherCode:
+          type: string
+          example: SUMMER2026
+          description: Mã khuyến mãi giảm giá (nếu có)
+      required:
+        - vehicleId
+        - startAt
+        - endAt
+    ValidatePromotionDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: WELCOME2026
+          description: Mã khuyến mãi cần kiểm tra (không phân biệt hoa thường)
+        subtotalVnd:
+          type: number
+          example: 2000000
+          description: Tổng tiền thuê xe trước giảm giá (VND) để kiểm tra điều kiện áp dụng
+        vehicleId:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+          description: Mã định danh xe (nếu có context xe cụ thể)
+      required:
+        - code
+        - subtotalVnd
+    ValidatedPromotionDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: WELCOME2026
+          description: Mã khuyến mãi chuẩn hóa viết hoa
+        description:
+          type: string
+          example: 'Chào mừng thành viên mới: Giảm 10% tối đa 200.000 VND'
+        discountType:
+          type: string
+          example: PERCENTAGE
+          enum:
+            - PERCENTAGE
+            - FIXED_AMOUNT
+        discountValue:
+          type: number
+          example: 10
+          description: Giá trị giảm (% hoặc số tiền VND)
+        maxDiscountVnd:
+          type: object
+          example: 200000
+          description: Mức giảm tối đa (VND) cho loại %
+        minOrderValueVnd:
+          type: number
+          example: 500000
+          description: Giá trị đơn hàng tối thiểu (VND)
+        discountVnd:
+          type: number
+          example: 200000
+          description: Số tiền giảm giá thực tế tính ra (VND)
+        subtotalBeforeDiscountVnd:
+          type: number
+          example: 2000000
+          description: Tổng tiền trước khi giảm giá (VND)
+        subtotalAfterDiscountVnd:
+          type: number
+          example: 1800000
+          description: Tổng phụ sau khi trừ số tiền giảm giá (VND)
+        valid:
+          type: boolean
+          example: true
+          description: Mã khuyến mãi hợp lệ
+      required:
+        - code
+        - description
+        - discountType
+        - discountValue
+        - minOrderValueVnd
+        - discountVnd
+        - subtotalBeforeDiscountVnd
+        - subtotalAfterDiscountVnd
+        - valid
+    CreateBookingDto:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+          description: Mã định danh xe muốn thuê (UUID)
+        startAt:
+          type: string
+          example: '2026-11-10T08:00:00.000Z'
+          description: Thời điểm nhận xe (ISO 8601 UTC)
+        endAt:
+          type: string
+          example: '2026-11-12T18:00:00.000Z'
+          description: Thời điểm trả xe (ISO 8601 UTC)
+        expectedTotalVnd:
+          type: number
+          example: 3380000
+          description: Tổng tiền dự kiến (VND) để bảo vệ chống trượt giá
+        pricingVersion:
+          type: string
+          example: daily-v1
+          default: daily-v1
+          description: Phiên bản biểu phí áp dụng
+        insurancePackage:
+          type: string
+          enum:
+            - BASIC
+            - STANDARD
+            - PREMIUM
+          default: BASIC
+          description: Gói bảo hiểm lựa chọn (BASIC, STANDARD, PREMIUM)
+        voucherCode:
+          type: string
+          example: WELCOME2026
+          description: Mã khuyến mãi áp dụng giảm giá (nếu có)
+        idempotencyKey:
+          type: string
+          example: idem-key-12345678
+          description: Khóa idempotency chống trùng lặp đơn đặt xe
+      required:
+        - vehicleId
+        - startAt
+        - endAt
+        - expectedTotalVnd
+    BookingVehicleSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+        brand:
+          type: string
+          example: VinFast
+        model:
+          type: string
+          example: VF8 Plus
+        year:
+          type: number
+          example: 2024
+        plateNormalized:
+          type:
+            - object
+            - 'null'
+          example: 51K-10001
+        city:
+          type: string
+          example: TP. Hồ Chí Minh
+        pickupAddress:
+          type:
+            - object
+            - 'null'
+          example: Vinhomes Central Park, 208 Nguyễn Hữu Cảnh, Quận Bình Thạnh
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+        coverImageUrl:
+          type:
+            - string
+            - 'null'
+        keylessSupported:
+          type: boolean
+          example: true
+      required:
+        - id
+        - brand
+        - model
+        - year
+        - city
+        - pricePerDayVnd
+        - keylessSupported
+    PricingSnapshotDto:
+      type: object
+      properties:
+        currency:
+          type: string
+          example: VND
+        pricePerDayVnd:
+          type: number
+          example: 1400000
+        rentalDays:
+          type: number
+          example: 2
+        subtotalVnd:
+          type: number
+          example: 2800000
+        serviceFeeVnd:
+          type: number
+          example: 280000
+        depositVnd:
+          type: number
+          example: 10000000
+        totalVnd:
+          type: number
+          example: 13080000
+        pricingVersion:
+          type: string
+          example: daily-v1
+      required:
+        - currency
+        - pricePerDayVnd
+        - rentalDays
+        - subtotalVnd
+        - serviceFeeVnd
+        - depositVnd
+        - totalVnd
+        - pricingVersion
+    BookingUserSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-0000-0000-000000000001
+        name:
+          type: string
+          example: Chủ 1
+        phone:
+          type: string
+          example: '0901111111'
+      required:
+        - id
+        - name
+        - phone
+    BookingResponseDto:
+      type: object
+      properties:
+        isFullyPaid:
+          type: boolean
+          description: Đã thanh toán đủ tổng tiền chuyến đi; có trong API chi tiết.
+          example: true
+        id:
+          type: string
+          example: 20000000-0000-0000-0000-000000000001
+        vehicleId:
+          type: string
+          example: 10000000-0000-0000-0000-000000000001
+        renterId:
+          type: string
+          example: 00000000-0000-0000-0000-000000000003
+        ownerId:
+          type: string
+          example: 00000000-0000-0000-0000-000000000001
+        startAt:
+          type: string
+          example: '2026-11-10T08:00:00.000Z'
+        endAt:
+          type: string
+          example: '2026-11-12T18:00:00.000Z'
+        status:
+          type: string
+          enum:
+            - REQUESTED
+            - APPROVED
+            - REJECTED
+            - IN_PROGRESS
+            - COMPLETED
+            - CANCELLED
+            - EXPIRED
+          example: REQUESTED
+        requestExpiresAt:
+          type: string
+          example: '2026-11-10T08:15:00.000Z'
+        completedAt:
+          type:
+            - object
+            - 'null'
+        reason:
+          type:
+            - object
+            - 'null'
+        version:
+          type: number
+          example: 1
+        createdAt:
+          type: string
+          example: '2026-10-27T10:00:00.000Z'
+        vehicle:
+          $ref: '#/components/schemas/BookingVehicleSummaryDto'
+        pricingSnapshot:
+          anyOf:
+            - $ref: '#/components/schemas/PricingSnapshotDto'
+            - type: 'null'
+        renter:
+          $ref: '#/components/schemas/BookingUserSummaryDto'
+        owner:
+          $ref: '#/components/schemas/BookingUserSummaryDto'
+      required:
+        - id
+        - vehicleId
+        - renterId
+        - ownerId
+        - startAt
+        - endAt
+        - status
+        - requestExpiresAt
+        - version
+        - createdAt
+    RejectBookingDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: Chủ xe bận đột xuất vào khung giờ này không thể bàn giao xe
+          description: Lý do từ chối yêu cầu đặt xe (1 - 500 ký tự)
+      required:
+        - reason
+    CancelBookingDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: Khách đổi lịch công tác nên cần hủy chuyến
+          description: Lý do hủy đơn đặt xe (1 - 500 ký tự)
+      required:
+        - reason
+    SettleDepositDto:
+      type: object
+      properties:
+        cleaningFeeVnd:
+          type: number
+          description: Phí vệ sinh nếu xe bị bẩn quá mức quy định (VND)
+          example: 100000
+          default: 0
+        otherSurchargeVnd:
+          type: number
+          description: Phụ phí phát sinh khác (ví dụ đền bù xước nhỏ, trễ giờ...) (VND)
+          example: 0
+          default: 0
+        damageNotes:
+          type: string
+          description: Ghi chú lý do khấu trừ hoặc nghiệm thu hoàn cọc
+          example: Khấu trừ 5% nhiên liệu hao hụt và phí rửa xe
+    SurchargeBreakdownDto:
+      type: object
+      properties:
+        fuelShortfallPercent:
+          type: number
+          description: Phần trăm nhiên liệu/pin bị hao hụt so với lúc nhận
+          example: 5
+        fuelUnitPriceVnd:
+          type: number
+          description: Đơn giá bù nhiên liệu / 1% (VND)
+          example: 30000
+        fuelSurchargeVnd:
+          type: number
+          description: Tiền phụ thu nhiên liệu hao hụt (VND)
+          example: 150000
+        cleaningFeeVnd:
+          type: number
+          description: Phí vệ sinh (VND)
+          example: 100000
+        otherSurchargeVnd:
+          type: number
+          description: Phụ phí phát sinh khác (VND)
+          example: 0
+        totalSurchargesVnd:
+          type: number
+          description: Tổng toàn bộ phụ phí khấu trừ (VND)
+          example: 250000
+        damageNotes:
+          type: object
+          description: Ghi chú giải trình của chủ xe
+      required:
+        - fuelShortfallPercent
+        - fuelUnitPriceVnd
+        - fuelSurchargeVnd
+        - cleaningFeeVnd
+        - otherSurchargeVnd
+        - totalSurchargesVnd
+    DepositSettlementResponseDto:
+      type: object
+      properties:
+        bookingId:
+          type: string
+          description: ID chuyến đi
+        depositVnd:
+          type: number
+          description: Số tiền ký quỹ ban đầu (VND)
+          example: 10000000
+        breakdown:
+          description: Chi tiết bóc tách phụ phí phát sinh
+          allOf:
+            - $ref: '#/components/schemas/SurchargeBreakdownDto'
+        refundAmountVnd:
+          type: number
+          description: Số tiền hoàn trả lại cho khách thuê (VND)
+          example: 9750000
+        status:
+          type: string
+          description: Trạng thái quyết toán cọc
+          example: SETTLED
+          enum:
+            - SETTLED
+            - PENDING
+        refundTransactionRef:
+          type: object
+          description: Mã giao dịch hoàn tiền nếu có
+        settledAt:
+          type: object
+          description: Thời điểm quyết toán hoàn tất
+      required:
+        - bookingId
+        - depositVnd
+        - breakdown
+        - refundAmountVnd
+        - status
+    CreatePaymentIntentDto:
+      type: object
+      properties:
+        bookingId:
+          type: string
+          example: 20000000-0000-0000-0000-000000000001
+          description: Mã định danh đơn đặt xe (UUID)
+        paymentType:
+          type: string
+          enum:
+            - DEPOSIT
+            - RENTAL_FEE
+            - FULL_PAYMENT
+            - REFUND
+          default: DEPOSIT
+          description: 'Loại thanh toán: DEPOSIT (tiền cọc giữ chỗ), FULL_PAYMENT (toàn bộ)'
+        amountVnd:
+          type: number
+          example: 7200000
+          description: Số tiền thanh toán dự kiến (VND)
+        returnUrl:
+          type: string
+          example: http://localhost:3000/bookings/20000000-0000-0000-0000-000000000001
+          description: URL chuyển hướng sau khi hoàn tất thanh toán
+      required:
+        - bookingId
+    PaymentResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 50000000-0000-0000-0000-000000000001
+        bookingId:
+          type: string
+          example: 20000000-0000-0000-0000-000000000001
+        renterId:
+          type: string
+          example: 00000000-0000-0000-0000-000000000003
+        amountVnd:
+          type: number
+          example: 10000000
+          description: Số tiền thanh toán (VND)
+        paymentType:
+          type: string
+          enum:
+            - DEPOSIT
+            - RENTAL_FEE
+            - FULL_PAYMENT
+            - REFUND
+          example: DEPOSIT
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SUCCESS
+            - FAILED
+            - CANCELLED
+          example: PENDING
+        provider:
+          type: string
+          example: SANDBOX_GATEWAY
+        transactionRef:
+          type: string
+          example: TX-1730000000-a1b2c3d4
+        paymentUrl:
+          type: object
+          example: /checkout/payment-gateway?ref=TX-1730000000-a1b2c3d4
+        gatewayTxnId:
+          type:
+            - object
+            - 'null'
+          example: VNP-20261027-998877
+        paidAt:
+          type:
+            - object
+            - 'null'
+        createdAt:
+          type: string
+          example: '2026-10-27T10:00:00.000Z'
+      required:
+        - id
+        - bookingId
+        - renterId
+        - amountVnd
+        - paymentType
+        - status
+        - provider
+        - transactionRef
+        - createdAt
+    PaymentWebhookDto:
+      type: object
+      properties:
+        transactionRef:
+          type: string
+          example: TX-1730000000-a1b2c3d4
+          description: Mã đối soát giao dịch
+        gatewayTxnId:
+          type: string
+          example: VNP-20261027-998877
+          description: Mã giao dịch từ cổng thanh toán đối tác
+        amountVnd:
+          type: number
+          example: 10000000
+          description: Số tiền giao dịch thực tế (VND)
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SUCCESS
+            - FAILED
+            - CANCELLED
+          example: SUCCESS
+          description: Trạng thái kết quả từ cổng thanh toán
+        signature:
+          type: string
+          example: a5d89f...
+          description: Chữ ký số HMAC-SHA512 để xác thực tính toàn vẹn
+      required:
+        - transactionRef
+        - amountVnd
+        - status
+        - signature
+    SimulatePaymentDto:
+      type: object
+      properties:
+        transactionRef:
+          type: string
+          example: TX-1730000000-a1b2c3d4
+          description: Mã tham chiếu giao dịch cần giả lập
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SUCCESS
+            - FAILED
+            - CANCELLED
+          example: SUCCESS
+          description: Trạng thái muốn giả lập
+      required:
+        - transactionRef
+        - status
+    InspectionPhotoInputDto:
+      type: object
+      properties:
+        angle:
+          type: string
+          enum:
+            - FRONT
+            - REAR
+            - LEFT
+            - RIGHT
+          description: Góc chụp ảnh kiểm tra xe
+        mediaId:
+          type: string
+          description: ID của media đã được xác thực trên storage
+          format: uuid
+      required:
+        - angle
+        - mediaId
+    SaveInspectionDto:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - CHECK_IN
+            - CHECK_OUT
+          description: 'Loại biên bản bàn giao: CHECK_IN hoặc CHECK_OUT'
+        odometerKm:
+          type: number
+          description: Số km trên đồng hồ công tơ mét
+          minimum: 0
+          default: 0
+        fuelPercent:
+          type: number
+          description: Tỷ lệ nhiên liệu / pin (0 - 100%)
+          minimum: 0
+          maximum: 100
+          default: 100
+        damageNotes:
+          type: string
+          description: Ghi chú vết trầy xước, va chạm có sẵn
+          maxLength: 1000
+        version:
+          type: number
+          description: Phiên bản concurrency phục vụ optimistic locking
+          default: 1
+        photos:
+          description: Danh sách các ảnh chụp theo từng góc
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionPhotoInputDto'
+      required:
+        - type
+        - odometerKm
+        - fuelPercent
+        - photos
+    InspectionPhotoDto:
+      type: object
+      properties:
+        angle:
+          type: string
+          enum:
+            - FRONT
+            - REAR
+            - LEFT
+            - RIGHT
+          description: Góc chụp ảnh
+        mediaId:
+          type: string
+          description: ID của media object
+          format: uuid
+        readUrl:
+          type: string
+          description: Presigned GET URL để xem ảnh bảo mật (TTL 15m)
+      required:
+        - angle
+        - mediaId
+    InspectionResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID của biên bản kiểm tra
+          format: uuid
+        bookingId:
+          type: string
+          description: ID của chuyến đi booking
+          format: uuid
+        type:
+          type: string
+          enum:
+            - CHECK_IN
+            - CHECK_OUT
+          description: 'Loại biên bản bàn giao: CHECK_IN hoặc CHECK_OUT'
+        odometerKm:
+          type: number
+          description: Số km trên đồng hồ công tơ mét
+        fuelPercent:
+          type: number
+          description: Tỷ lệ nhiên liệu / pin (0 - 100%)
+        damageNotes:
+          type: object
+          description: Ghi chú vết trầy xước, va chạm có sẵn
+        acknowledged:
+          type: boolean
+          description: Đã được xác nhận hoàn tất chưa
+        finalizedAt:
+          type: object
+          description: Thời điểm chốt biên bản bất biến
+        version:
+          type: number
+          description: Phiên bản concurrency
+        performedBy:
+          type: string
+          description: ID người thực hiện kiểm tra
+          format: uuid
+        createdAt:
+          format: date-time
+          type: string
+          description: Thời gian khởi tạo
+        photos:
+          description: Danh sách ảnh 4 góc xe
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionPhotoDto'
+      required:
+        - id
+        - bookingId
+        - type
+        - odometerKm
+        - fuelPercent
+        - acknowledged
+        - version
+        - performedBy
+        - createdAt
+        - photos
+    TriggerKeylessDto:
+      type: object
+      properties:
+        action:
+          type: string
+          description: Hành động điều khiển khóa xe (LOCK hoặc UNLOCK)
+          enum:
+            - LOCK
+            - UNLOCK
+          example: UNLOCK
+        simulateResult:
+          type: string
+          description: >-
+            Cờ thử nghiệm giả lập kết quả phần cứng (chỉ áp dụng ở môi trường
+            dev/test: SUCCESS, FAILED, UNKNOWN)
+          enum:
+            - SUCCESS
+            - FAILED
+            - UNKNOWN
+          example: SUCCESS
+      required:
+        - action
+    KeylessOperationResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID định danh duy nhất của lệnh điều khiển
+          format: uuid
+        bookingId:
+          type: string
+          description: ID chuyến đi booking
+          format: uuid
+        actorId:
+          type: string
+          description: ID người gửi lệnh điều khiển (@CurrentUser)
+          format: uuid
+        action:
+          type: string
+          description: Hành động điều khiển xe
+          enum:
+            - LOCK
+            - UNLOCK
+        idempotencyKey:
+          type: string
+          description: Khóa chống trùng lặp Idempotency-Key
+        status:
+          type: string
+          description: Trạng thái lệnh điều khiển
+          enum:
+            - PENDING
+            - SUCCESS
+            - FAILED
+            - UNKNOWN
+        provider:
+          type: string
+          description: Nhà cung cấp phần cứng điều khiển xe (SIMULATOR)
+          example: SIMULATOR
+        deviceResult:
+          type: object
+          description: Chi tiết phản hồi từ phần cứng xe dạng JSON
+        resolvedAt:
+          type: object
+          description: Thời điểm hoàn tất xử lý lệnh
+          format: date-time
+        createdAt:
+          format: date-time
+          type: string
+          description: Thời điểm tạo lệnh
+        bookingStatus:
+          type: string
+          description: Trạng thái hiện tại của chuyến đi booking sau khi xử lý lệnh
+          enum:
+            - REQUESTED
+            - APPROVED
+            - REJECTED
+            - IN_PROGRESS
+            - COMPLETED
+            - CANCELLED
+            - EXPIRED
+        isReplay:
+          type: boolean
+          description: Cờ báo hiệu kết quả replayed do trùng khớp Idempotency-Key
+          example: false
+      required:
+        - id
+        - bookingId
+        - actorId
+        - action
+        - idempotencyKey
+        - status
+        - provider
+        - createdAt
+    CreateReviewDto:
+      type: object
+      properties:
+        score:
+          type: number
+          description: Điểm đánh giá từ 1 đến 5 sao
+          example: 5
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          description: Nhận xét chi tiết (tối đa 2.000 ký tự)
+          example: Xe chạy rất êm, sạch sẽ, chủ xe nhiệt tình và giao xe đúng giờ!
+          maxLength: 2000
+      required:
+        - score
+        - comment
+    ReviewUserSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID người dùng
+        name:
+          type: string
+          description: Họ tên hiển thị
+      required:
+        - id
+        - name
+    ReviewResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID đánh giá
+        bookingId:
+          type: string
+          description: ID chuyến đi
+        authorId:
+          type: string
+          description: ID người viết đánh giá
+        targetUserId:
+          type: string
+          description: ID người nhận đánh giá
+        score:
+          type: number
+          description: Điểm số từ 1 đến 5
+          example: 5
+        comment:
+          type: string
+          description: Nội dung nhận xét
+        createdAt:
+          type: string
+          description: Thời điểm tạo đánh giá
+        author:
+          description: Thông tin người viết
+          allOf:
+            - $ref: '#/components/schemas/ReviewUserSummaryDto'
+        targetUser:
+          description: Thông tin người nhận
+          allOf:
+            - $ref: '#/components/schemas/ReviewUserSummaryDto'
+      required:
+        - id
+        - bookingId
+        - authorId
+        - targetUserId
+        - score
+        - comment
+        - createdAt
+    VehicleReviewsSummaryDto:
+      type: object
+      properties:
+        averageScore:
+          type: number
+          description: Điểm đánh giá trung bình (làm tròn 1 chữ số thập phân)
+          example: 4.8
+        totalReviews:
+          type: number
+          description: Tổng số lượt đánh giá
+          example: 12
+        reviews:
+          description: Danh sách đánh giá
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewResponseDto'
+      required:
+        - averageScore
+        - totalReviews
+        - reviews

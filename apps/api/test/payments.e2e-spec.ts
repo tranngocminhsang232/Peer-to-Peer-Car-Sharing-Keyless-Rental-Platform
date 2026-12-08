@@ -382,9 +382,52 @@ describe('Payments API (e2e) - G3-02 Payment Gateway Sandbox & Escrow', () => {
     assert.equal(res.body.data.gatewayTxnId, 'VNPay-SANDBOX-78901');
   });
 
+  it('requires authentication for payment simulation', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/simulate')
+      .send({ transactionRef: fullPaymentTransactionRef, status: 'SUCCESS' })
+      .expect(401);
+  });
+
+  it('requires CSRF for payment simulation', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/simulate')
+      .set('Cookie', renter1Cookies)
+      .send({ transactionRef: fullPaymentTransactionRef, status: 'SUCCESS' })
+      .expect(403);
+  });
+
+  it('rejects another renter simulating this payment', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/simulate')
+      .set('Cookie', renter2Cookies)
+      .set('x-csrf-token', renter2Csrf)
+      .send({ transactionRef: fullPaymentTransactionRef, status: 'SUCCESS' })
+      .expect(403);
+  });
+
+  it('disables the authenticated simulator in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/payments/simulate')
+        .set('Cookie', renter1Cookies)
+        .set('x-csrf-token', renter1Csrf)
+        .send({ transactionRef: fullPaymentTransactionRef, status: 'SUCCESS' })
+        .expect(403);
+      assert.equal(response.body.error.code, 'SANDBOX_DISABLED');
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  });
+
   it('14. POST /api/v1/payments/simulate simulates payment with SUCCESS (200)', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/payments/simulate')
+      .set('Cookie', renter1Cookies)
+      .set('x-csrf-token', renter1Csrf)
       .send({
         transactionRef: fullPaymentTransactionRef,
         status: 'SUCCESS',

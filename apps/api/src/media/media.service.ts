@@ -221,6 +221,13 @@ export class MediaService implements OnModuleInit {
   async streamMedia(key: string, res: Response): Promise<void> {
     // 0. Path traversal prevention & extension whitelist
     const normalizedKey = key.replace(/\\/g, '/');
+    // Public streaming must never bypass private-document or staging access checks.
+    const publicKey = normalizedKey.toLowerCase();
+    if (publicKey.startsWith('staging/') || publicKey.startsWith('finalized/identity_document/')) {
+      throw new ForbiddenException(
+        'Media riêng tư chỉ được đọc qua URL có chữ ký và kiểm tra quyền',
+      );
+    }
     if (
       normalizedKey.includes('..') ||
       normalizedKey.includes('\0') ||
