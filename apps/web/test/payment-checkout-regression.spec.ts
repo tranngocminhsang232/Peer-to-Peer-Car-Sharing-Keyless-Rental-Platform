@@ -142,6 +142,10 @@ test('closing QR cancels the hold, stops late payment and never sends owner a re
   ).toBeVisible();
   await expectCancelled(payment.bookingId);
   const late = await page.request.post(`${api}/api/v1/payments/simulate`, {
+    headers: {
+      'x-csrf-token': (await (await page.request.get(`${api}/api/v1/auth/csrf`)).json()).data
+        .csrfToken,
+    },
     data: { transactionRef: payment.transactionRef, status: 'SUCCESS' },
   });
   expect((await late.json()).data.status).toBe('CANCELLED');
@@ -188,9 +192,14 @@ test('success sends exactly one owner request and remains idempotent on replay',
   expect((await response.json()).data.map((x: { id: string }) => x.id)).toEqual([
     payment.bookingId,
   ]);
-  await page.request.post(`${api}/api/v1/payments/simulate`, {
+  const replay = await page.request.post(`${api}/api/v1/payments/simulate`, {
+    headers: {
+      'x-csrf-token': (await (await page.request.get(`${api}/api/v1/auth/csrf`)).json()).data
+        .csrfToken,
+    },
     data: { transactionRef: payment.transactionRef, status: 'SUCCESS' },
   });
+  expect(replay.ok()).toBeTruthy();
   expect(
     await prisma.notification.count({
       where: { userId: ownerId, bookingId: payment.bookingId, type: 'BOOKING_REQUESTED' },

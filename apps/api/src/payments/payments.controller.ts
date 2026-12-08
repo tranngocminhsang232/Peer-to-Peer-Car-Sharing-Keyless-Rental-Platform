@@ -61,7 +61,8 @@ export class PaymentsController {
   }
 
   @Post('simulate')
-  @PublicCsrf()
+  @UseGuards(SessionGuard, CsrfGuard)
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Giả lập thanh toán sandbox (Hỗ trợ demo & testing)',
@@ -73,8 +74,11 @@ export class PaymentsController {
     description: 'Giả lập thanh toán thành công',
     type: PaymentResponseDto,
   })
-  async simulatePayment(@Body() dto: SimulatePaymentDto): Promise<PaymentResponseDto> {
-    return this.paymentsService.simulatePayment(dto);
+  async simulatePayment(
+    @CurrentUser('id') actorId: string,
+    @Body() dto: SimulatePaymentDto,
+  ): Promise<PaymentResponseDto> {
+    return this.paymentsService.simulatePayment(dto, actorId);
   }
 
   @Get(':ref')

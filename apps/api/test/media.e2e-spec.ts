@@ -239,6 +239,24 @@ describe('Media Service & Presigned S3 API (e2e) - G1-03', () => {
     );
   });
 
+  it('blocks all public identity-document paths including the actual lowercase storage key', async () => {
+    for (const purpose of ['identity_document', 'IDENTITY_DOCUMENT', 'Identity_Document']) {
+      await request(app.getHttpServer())
+        .get(`/api/v1/media/finalized/${purpose}/${identityMediaId}.jpg`)
+        .expect(403);
+    }
+    await request(app.getHttpServer())
+      .get(`/api/v1/media/staging/${identityMediaId}.jpg`)
+      .expect(403);
+  });
+
+  it('serves the verified vehicle photo through its public API path', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/media/finalized/vehicle_photo/${vehicleMediaId}.png`)
+      .expect(200);
+    assert.deepEqual(response.body, Buffer.from('FAKE_PNG_IMAGE_BINARY_DATA'));
+  });
+
   it('11. GET /api/v1/media/vehicles/:id/cover.jpg returns 200 OK with Content-Type image/jpeg', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/media/vehicles/10000000-0000-0000-0000-000000000001/cover.jpg')
