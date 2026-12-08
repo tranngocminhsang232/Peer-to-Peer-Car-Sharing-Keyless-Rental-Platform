@@ -5,6 +5,53 @@ import { PrismaService } from '../prisma/prisma.service';
 import { VehicleSortOption } from './dto/query-vehicles.dto';
 
 describe('VehiclesService (Unit) - G2-01 Search & Filter Engine', () => {
+  it('preserves database rating order after fetching the requested page', async () => {
+    const vehicle = (id: string) => ({
+      id,
+      pricePerDayVnd: 1000000n,
+      photos: [],
+      bookings: [],
+      amenities: [],
+    });
+    let ranked = false;
+    const prisma = {
+      vehicle: {
+        count: async () => 3,
+        findMany: async (args: any) => {
+          if (args.select) return ['a', 'b', 'c'].map((id) => ({ id }));
+          assert.equal(args.skip, 0, 'Do not apply OFFSET twice');
+          assert.deepEqual(args.where.AND[1].id.in, ['c', 'a']);
+          return [vehicle('a'), vehicle('c')];
+        },
+      },
+      $queryRaw: async (sql: any) => {
+        ranked = true;
+        assert.ok(sql.values.includes(2));
+        return [{ id: 'c' }, { id: 'a' }];
+      },
+    } as unknown as PrismaService;
+    const result = await new VehiclesService(prisma).getVehicles({
+      sort: VehicleSortOption.RATING_DESC,
+      pageSize: 2,
+    });
+    assert.equal(ranked, true);
+    assert.deepEqual(
+      result.data.map((v) => v.id),
+      ['c', 'a'],
+    );
+    assert.equal(result.meta.total, 3);
+  });
+
+  it('returns an empty rating page without running an invalid empty SQL IN clause', async () => {
+    const prisma = {
+      vehicle: { count: async () => 0, findMany: async () => [] },
+      $queryRaw: async () => assert.fail('No candidates to rank'),
+    } as unknown as PrismaService;
+    const result = await new VehiclesService(prisma).getVehicles({
+      sort: VehicleSortOption.RATING_DESC,
+    });
+    assert.deepEqual(result.data, []);
+  });
   it('1. getVehicles applies keyword q search across brand and model', async () => {
     let capturedWhere: any = null;
     const mockPrisma = {
