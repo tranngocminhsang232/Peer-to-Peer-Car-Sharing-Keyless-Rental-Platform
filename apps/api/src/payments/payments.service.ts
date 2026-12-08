@@ -337,59 +337,28 @@ export class PaymentsService {
     return this.formatPaymentResponse(updated);
   }
 
-  async simulatePayment(dto: SimulatePaymentDto): Promise<PaymentResponseDto> {
-    let payment = await this.prisma.payment.findUnique({
+  async simulatePayment(dto: SimulatePaymentDto, actorId: string): Promise<PaymentResponseDto> {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException({
+        code: 'SANDBOX_DISABLED',
+        message: 'Giả lập thanh toán bị tắt trong production.',
+      });
+    }
+    const payment = await this.prisma.payment.findUnique({
       where: { transactionRef: dto.transactionRef },
     });
-
-    if (!payment) {
-      let booking: any = null;
-      if (dto.transactionRef.startsWith('TX-')) {
-        const prefix = dto.transactionRef.replace('TX-', '').toLowerCase();
-        const recentBookings = await this.prisma.booking.findMany({
-          orderBy: { createdAt: 'desc' },
-          take: 10,
-          include: { pricingSnapshot: true },
-        });
-        booking = recentBookings.find((b) => b.id.toLowerCase().startsWith(prefix)) || null;
-      } else {
-        booking = await this.prisma.booking
-          .findFirst({
-            where: { id: dto.transactionRef },
-            include: { pricingSnapshot: true },
-          })
-          .catch(() => null);
-      }
-
-      if (booking) {
-        const amountVnd = booking.pricingSnapshot?.totalVnd || BigInt(5000000);
-        payment = await this.prisma.payment.create({
-          data: {
-            bookingId: booking.id,
-            renterId: booking.renterId,
-            amountVnd,
-            paymentType: PaymentType.FULL_PAYMENT,
-            status: PaymentStatus.PENDING,
-            provider: 'SANDBOX_GATEWAY',
-            transactionRef: dto.transactionRef,
-            paymentUrl: `/pay/verify?ref=${dto.transactionRef}`,
-            signature: computePaymentSignature(
-              dto.transactionRef,
-              Number(amountVnd),
-              PaymentStatus.PENDING,
-            ),
-          },
-        });
-      }
-    }
-
     if (!payment) {
       throw new NotFoundException({
         code: 'NOT_FOUND',
-        message: `Không tìm thấy giao dịch ${dto.transactionRef} để giả lập`,
+        message: 'Không tìm thấy giao dịch để giả lập.',
       });
     }
-
+    if (!actorId || payment.renterId !== actorId) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Chỉ người thuê của giao dịch được giả lập thanh toán.',
+      });
+    }
     const amount = Number(payment.amountVnd);
     const signature = computePaymentSignature(dto.transactionRef, amount, dto.status);
 

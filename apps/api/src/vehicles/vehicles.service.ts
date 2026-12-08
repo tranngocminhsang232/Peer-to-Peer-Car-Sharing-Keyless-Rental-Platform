@@ -171,7 +171,8 @@ export class VehiclesService {
         orderBy.push({ bookings: { _count: 'desc' } }, { id: 'asc' });
         break;
       case VehicleSortOption.RATING_DESC:
-        orderBy.push({ bookings: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'asc' });
+        // Aggregate ordering is computed before pagination below.
+        orderBy.push({ id: 'asc' });
         break;
       case VehicleSortOption.NEWEST:
       default:
@@ -179,13 +180,35 @@ export class VehiclesService {
         break;
     }
 
+    // Reuse Prisma's validated filters, but rank matching IDs in PostgreSQL.
+    // Sorting only the current page would produce incorrect global pagination.
+    let rankedIds: string[] | undefined;
+    if (query.sort === VehicleSortOption.RATING_DESC) {
+      const candidates = await this.prisma.vehicle.findMany({ where, select: { id: true } });
+      rankedIds = candidates.length
+        ? (
+            await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT v.id
+            FROM vehicles v
+            LEFT JOIN bookings b ON b.vehicle_id = v.id AND b.status = 'COMPLETED'
+            LEFT JOIN reviews r ON r.booking_id = b.id
+            WHERE v.id IN (${Prisma.join(candidates.map((v) => Prisma.sql`${v.id}::uuid`))})
+            GROUP BY v.id, v.created_at
+            ORDER BY (COUNT(r.id) > 0) DESC, AVG(r.score) DESC NULLS LAST,
+                     COUNT(r.id) DESC, v.created_at DESC, v.id ASC
+            LIMIT ${pageSize} OFFSET ${skip}
+          `)
+          ).map((v) => v.id)
+        : [];
+    }
+
     // Query Total & Paginated Items
     const [total, vehicles] = await Promise.all([
       this.prisma.vehicle.count({ where }),
       this.prisma.vehicle.findMany({
-        where,
+        where: rankedIds ? { AND: [where, { id: { in: rankedIds } }] } : where,
         orderBy,
-        skip,
+        skip: rankedIds ? 0 : skip,
         take: pageSize,
         include: {
           amenities: true,
@@ -200,6 +223,11 @@ export class VehiclesService {
         },
       }),
     ]);
+
+    if (rankedIds) {
+      const rank = new Map(rankedIds.map((id, index) => [id, index]));
+      vehicles.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    }
 
     // Map each vehicle to public VehicleSummaryDto (Strict privacy: NO plate, NO pickupAddress)
     const data: VehicleSummaryDto[] = vehicles.map((v) => {

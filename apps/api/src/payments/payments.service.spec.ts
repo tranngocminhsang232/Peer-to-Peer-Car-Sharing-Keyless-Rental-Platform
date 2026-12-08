@@ -212,10 +212,13 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
       mockPrisma.payment.findFirst = async () => ({ id: 'already-paid' });
       mockPrisma.booking.update = async () => assert.fail('Must keep confirmed booking');
       mockPrisma.vehicleCalendar.updateMany = async () => assert.fail('Must retain paid calendar');
-      const result = await service.simulatePayment({
-        transactionRef: mockPayment.transactionRef,
-        status: PaymentStatus.FAILED,
-      });
+      const result = await service.simulatePayment(
+        {
+          transactionRef: mockPayment.transactionRef,
+          status: PaymentStatus.FAILED,
+        },
+        ACTOR_RENTER,
+      );
       assert.equal(result.status, PaymentStatus.FAILED);
     });
     it('notifies the owner only after successful payment', async () => {
@@ -224,10 +227,13 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
         recipients.push(data);
         return data;
       };
-      await service.simulatePayment({
-        transactionRef: mockPayment.transactionRef,
-        status: PaymentStatus.SUCCESS,
-      });
+      await service.simulatePayment(
+        {
+          transactionRef: mockPayment.transactionRef,
+          status: PaymentStatus.SUCCESS,
+        },
+        ACTOR_RENTER,
+      );
       assert.equal(
         recipients.filter((x) => x.userId === ACTOR_OWNER && x.type === 'BOOKING_REQUESTED').length,
         1,
@@ -236,10 +242,13 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
 
     it('never notifies the owner when payment fails', async () => {
       mockPrisma.notification.create = async () => assert.fail('No owner request on failure');
-      await service.simulatePayment({
-        transactionRef: mockPayment.transactionRef,
-        status: PaymentStatus.FAILED,
-      });
+      await service.simulatePayment(
+        {
+          transactionRef: mockPayment.transactionRef,
+          status: PaymentStatus.FAILED,
+        },
+        ACTOR_RENTER,
+      );
     });
 
     it('rejects a callback that races with cancellation', async () => {
@@ -247,10 +256,13 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
       mockPrisma.payment.update = async () => assert.fail('Must not confirm cancelled booking');
       await assert.rejects(
         () =>
-          service.simulatePayment({
-            transactionRef: mockPayment.transactionRef,
-            status: PaymentStatus.SUCCESS,
-          }),
+          service.simulatePayment(
+            {
+              transactionRef: mockPayment.transactionRef,
+              status: PaymentStatus.SUCCESS,
+            },
+            ACTOR_RENTER,
+          ),
         (error: any) => error.getResponse().code === 'PAYMENT_STATE_CHANGED',
       );
     });
@@ -261,10 +273,13 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
         status: PaymentStatus.CANCELLED,
       });
       mockPrisma.$transaction = async () => assert.fail('Must not reopen cancelled payment');
-      const result = await service.simulatePayment({
-        transactionRef: mockPayment.transactionRef,
-        status: PaymentStatus.SUCCESS,
-      });
+      const result = await service.simulatePayment(
+        {
+          transactionRef: mockPayment.transactionRef,
+          status: PaymentStatus.SUCCESS,
+        },
+        ACTOR_RENTER,
+      );
       assert.equal(result.status, PaymentStatus.CANCELLED);
     });
     it('rejects 403 INVALID_SIGNATURE when HMAC signature is forged', async () => {
@@ -389,11 +404,53 @@ describe('PaymentsService (unit) - G3-02 Payment Gateway & Escrow', () => {
   });
 
   describe('simulatePayment', () => {
+    it('rejects a different renter before processing a payment', async () => {
+      await assert.rejects(
+        service.simulatePayment(
+          { transactionRef: mockPayment.transactionRef, status: PaymentStatus.SUCCESS },
+          ACTOR_OWNER,
+        ),
+        ForbiddenException,
+      );
+    });
+
+    it('does not invent a payment for an unknown reference', async () => {
+      mockPrisma.payment.create = async () =>
+        assert.fail('Simulation must not create payment intents');
+      await assert.rejects(
+        service.simulatePayment(
+          { transactionRef: 'unknown', status: PaymentStatus.SUCCESS },
+          ACTOR_RENTER,
+        ),
+        NotFoundException,
+      );
+    });
+
+    it('disables simulation in production before querying payments', async () => {
+      const previous = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        mockPrisma.payment.findUnique = async () => assert.fail('Production must not simulate');
+        await assert.rejects(
+          service.simulatePayment(
+            { transactionRef: mockPayment.transactionRef, status: PaymentStatus.SUCCESS },
+            ACTOR_RENTER,
+          ),
+          (error: any) => error.getResponse().code === 'SANDBOX_DISABLED',
+        );
+      } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+      }
+    });
     it('simulates payment successfully by computing signature and executing webhook', async () => {
-      const res = await service.simulatePayment({
-        transactionRef: 'TX-TEST-0001',
-        status: PaymentStatus.SUCCESS,
-      });
+      const res = await service.simulatePayment(
+        {
+          transactionRef: 'TX-TEST-0001',
+          status: PaymentStatus.SUCCESS,
+        },
+        ACTOR_RENTER,
+      );
 
       assert.equal(res.status, PaymentStatus.SUCCESS);
       assert.ok(res.gatewayTxnId?.startsWith('SIM-'));

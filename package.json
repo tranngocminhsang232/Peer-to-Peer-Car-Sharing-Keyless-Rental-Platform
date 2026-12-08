@@ -27,12 +27,14 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "export:openapi": "node tools/export-openapi.mjs"
+    "export:openapi": "pnpm --filter @carsharing/contracts build && pnpm --filter @carsharing/api exec tsc -p tsconfig.json && node tools/export-openapi.mjs",
+    "validate:openapi": "node tools/validate-openapi.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "devDependencies": {
+    "@redocly/openapi-core": "1.34.22",
     "@types/node": "^24.0.0",
     "prettier": "^3.5.0",
     "prisma": "6.19.3",

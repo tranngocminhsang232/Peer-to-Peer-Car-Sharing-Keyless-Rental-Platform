@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import type { Payment } from '../lib/api';
 import { simulatePaymentApi } from '../lib/api';
 import QRCode from 'qrcode';
+import { useAuth } from '../lib/auth-context';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export function PaymentModal({
   onPaymentSuccess,
   onPaymentFailed,
 }: PaymentModalProps) {
+  const { csrfToken } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
@@ -73,10 +75,13 @@ export function PaymentModal({
     setIsProcessing(true);
     setError(null);
     try {
-      const updated = await simulatePaymentApi({
-        transactionRef: payment.transactionRef,
-        status,
-      });
+      const updated = await simulatePaymentApi(
+        {
+          transactionRef: payment.transactionRef,
+          status,
+        },
+        csrfToken,
+      );
 
       if (updated.status === 'SUCCESS') {
         onPaymentSuccess(updated);

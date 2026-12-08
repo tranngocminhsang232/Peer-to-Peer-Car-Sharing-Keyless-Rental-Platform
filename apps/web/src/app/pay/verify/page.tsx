@@ -4,8 +4,10 @@ import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { fetchPublicPaymentStatusApi, simulatePaymentApi } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth-context';
 
 function PayVerifyContent() {
+  const { csrfToken } = useAuth();
   const searchParams = useSearchParams();
   const ref = searchParams.get('ref') || '';
   const amountStr = searchParams.get('amount') || '0';
@@ -44,7 +46,7 @@ function PayVerifyContent() {
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      await simulatePaymentApi({ transactionRef: ref, status: 'SUCCESS' });
+      await simulatePaymentApi({ transactionRef: ref, status: 'SUCCESS' }, csrfToken);
       setIsSuccess(true);
       setCountdown(null);
     } catch (err: any) {

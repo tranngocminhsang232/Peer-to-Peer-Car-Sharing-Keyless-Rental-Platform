@@ -92,8 +92,24 @@ jobs:
       - name: Typecheck all workspaces
         run: pnpm run typecheck
 
+      - name: Validate OpenAPI 3.1 contract
+        run: pnpm run validate:openapi
+
       - name: Run unit, constraint & e2e test suites
         run: pnpm run test
+
+      - name: Measure backend unit coverage (minimum 60% lines)
+        run: |
+          mkdir -p test-evidence
+          set -o pipefail
+          pnpm --filter @carsharing/api run test:coverage 2>&1 | tee test-evidence/unit-coverage.log
+
+      - name: Upload coverage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-coverage
+          path: test-evidence/unit-coverage.log
 
       - name: Install Playwright browsers
         run: pnpm --filter @carsharing/web exec playwright install --with-deps chromium

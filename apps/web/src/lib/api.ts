@@ -673,12 +673,16 @@ export async function createPaymentIntentApi(
   return json.data;
 }
 
-export async function simulatePaymentApi(payload: SimulatePaymentPayload): Promise<Payment> {
+export async function simulatePaymentApi(
+  payload: SimulatePaymentPayload,
+  csrfToken: string,
+): Promise<Payment> {
   const res = await fetch('/api/v1/payments/simulate', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'x-csrf-token': csrfToken,
     },
     body: JSON.stringify(payload),
   });

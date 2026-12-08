@@ -317,6 +317,8 @@ describe('Security Audit & Access Control Matrix (e2e) - G5-05', () => {
         .expect(201);
       await request(app.getHttpServer())
         .post('/api/v1/payments/simulate')
+        .set('Cookie', renter1Cookies)
+        .set('x-csrf-token', renter1Csrf)
         .send({ transactionRef: intent.body.data.transactionRef, status: 'SUCCESS' })
         .expect(200);
       // Owner approves booking

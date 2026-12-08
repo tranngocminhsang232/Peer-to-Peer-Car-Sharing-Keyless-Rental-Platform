@@ -425,6 +425,8 @@ describe('Bookings API (e2e) - G3-01 Booking Lifecycle & State Machine', () => {
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/payments/simulate')
+      .set('Cookie', renter1Cookies)
+      .set('x-csrf-token', renter1Csrf)
       .send({ transactionRef: intent.body.data.transactionRef, status: 'SUCCESS' })
       .expect(200);
     const res = await request(app.getHttpServer())
@@ -527,6 +529,8 @@ describe('Bookings API (e2e) - G3-01 Booking Lifecycle & State Machine', () => {
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/payments/simulate')
+      .set('Cookie', renter1Cookies)
+      .set('x-csrf-token', renter1Csrf)
       .send({ transactionRef: intent.body.data.transactionRef, status: 'SUCCESS' })
       .expect(200);
 
